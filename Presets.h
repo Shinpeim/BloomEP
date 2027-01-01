@@ -83,6 +83,13 @@ inline auto factoryPresets(){
  pillow[matrix+4]=5; pillow[matrix+6]=-.96f; pillow[matrix+7]=1;
  pillow[matrix+8]=1; pillow[matrix+10]=.54f;
  pillow[matrix+12]=5; pillow[matrix+14]=-1; pillow[matrix+15]=1;
+
+ auto& iceBell=bank[7].patch;
+ iceBell[3]=.38f; iceBell[5]=1; iceBell[6]=.35f;
+ iceBell[7]=.46f; iceBell[mode1]=2;
+ // ENV 1 fades in per-note, random-phase LFO 1 panning.
+ iceBell[matrix]=3; iceBell[matrix+1]=5;
+ iceBell[matrix+2]=.80f; iceBell[matrix+3]=1;
  return bank;
 }
 }

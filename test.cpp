@@ -62,6 +62,13 @@ int main(){
     assert(std::equal(std::begin(routes),std::end(routes),p.begin()+bloom::matrix));
     used=4;
    }
+   if(std::string_view(preset.name)=="Ice Bell"){
+    assert(p[3]==.38f&&p[5]==1&&p[6]==.35f);
+    assert(p[7]==.46f&&p[bloom::mode1]==2);
+    const float route[]={3,5,.80f,1};
+    assert(std::equal(std::begin(route),std::end(route),p.begin()+bloom::matrix));
+    used=1;
+   }
    for(int i=bloom::matrix+4*used;i<bloom::matrixEnd;i+=4)assert(p[i]==0);
   }
   bloom::Engine e;
