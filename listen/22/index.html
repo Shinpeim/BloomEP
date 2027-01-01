@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ダンパーペダルの共鳴を聴き比べる · Bloom EP</title>
 <meta name="description" content="Bloom EP のダンパーペダルの共鳴を、同じ演奏で切り替えながら試聴できます。">
-<link rel="stylesheet" href="../player.css">
-<script src="../player.js" defer></script>
+<link rel="stylesheet" href="../player-f89b10bb97d1.css">
+<script src="../player-7fa03abbffc9.js" defer></script>
 </head>
 <body>
 <header><a class="brand" href="../../"><svg viewBox="0 0 42 36" aria-hidden="true"><path d="M2 15v6m6-12v18M14 4v28M20 7v22M26 2v32M32 9v18m6-12v6" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>Bloom EP</a><a class="pr" href="https://github.com/Shinpeim/BloomEP/pull/22">GitHub で PR #22 を見る ↗</a></header>
@@ -26,7 +26,7 @@
 </div>
 <div class="timeline">
 <canvas aria-hidden="true"></canvas><div id="shade"></div><div id="needle"></div>
-<input id="seek" aria-label="再生位置（秒）" type="range" min="0" max="16" value="0" step=".01">
+<input id="seek" aria-label="再生位置（秒）" type="range" min="0" max="16.0" value="0" step=".01">
 </div>
 <div class="ticks" aria-hidden="true"><span>0:00</span><span>0:04</span><span>0:08</span><span>0:12</span><span>0:16</span></div>
 <div class="transport">
@@ -35,18 +35,25 @@
 <output id="clock">0:00.0</output><span class="total">/ 0:16</span>
 <button id="loop" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m14 2 4 4-4 4M18 6H7q-4 0-4 5m7 11-4-4 4-4m-4 4h11q4 0 4-5" stroke="currentColor" stroke-width="2" fill="none"/></svg>ループ</button>
 </div>
-<div id="bounds" hidden><label>開始 <input id="start" type="number" min="0" max="15.9" value="0" step=".1"> 秒</label><label>終了 <input id="end" type="number" min=".1" max="16" value="16" step=".1"> 秒</label><button id="all">全区間</button></div>
+<div id="bounds" hidden><label>開始 <input id="start" type="number" min="0" max="15.9" value="0" step=".1"> 秒</label><label>終了 <input id="end" type="number" min=".1" max="16.0" value="16.0" step=".1"> 秒</label><button id="all">全区間</button></div>
 <div role="status" id="status">音源を読み込んでいます…</div>
 </section>
 <div class="section-title"><h2>聴きどころ</h2><span>選んだ区間を繰り返し再生</span></div>
 <div class="chapters">
-<button data-from="0"><time>0:00 – 0:04</time><strong>短い打鍵</strong>ペダルなしで5音を順に弾き、離鍵音を確認。</button>
-<button data-from="4"><time>0:04 – 0:08</time><strong>ペダルで保持</strong>指を離した後の響きと、6.5秒でペダルを離した後の減衰。</button>
-<button data-from="8"><time>0:08 – 0:12</time><strong>和音を保持</strong>ペダルを使わず、鍵盤を押さえ続けた音。</button>
-<button data-from="12"><time>0:12 – 0:16</time><strong>共鳴の変化</strong>鍵盤を押さえたまま13.25秒で踏み、14.5秒で解除。</button>
+<button data-from="0" data-to="4"><time>0:00 – 0:04</time><strong>短い打鍵</strong>ペダルなしで5音を順に弾き、離鍵音を確認。</button>
+<button data-from="4" data-to="8"><time>0:04 – 0:08</time><strong>ペダルで保持</strong>指を離した後の響きと、6.5秒でペダルを離した後の減衰。</button>
+<button data-from="8" data-to="12"><time>0:08 – 0:12</time><strong>和音を保持</strong>ペダルを使わず、鍵盤を押さえ続けた音。</button>
+<button data-from="12" data-to="16"><time>0:12 – 0:16</time><strong>共鳴の変化</strong>鍵盤を押さえたまま13.25秒で踏み、14.5秒で解除。</button>
 </div>
+<section class="decide" aria-labelledby="next">
+<h2 id="next">聴き終わったら</h2>
+<p>リポジトリ所有者が <a href="https://github.com/Shinpeim/BloomEP/pull/22#issuecomment-new">PR #22 のコメント欄 ↗</a> に、次のどれか1つを投稿してください。</p>
+<div class="choices"><div class="choice"><strong>採用する</strong><code>/approve</code><span>CI 成功後に main へ Squash merge。同じ実験の他案も閉じます。</span><button aria-label="採用するのコマンドをコピー">コピー</button></div><div class="choice"><strong>修正を頼む</strong><code>/fix もう少し柔らかく</code><span>後半を希望の内容に書き換えてください。同じ PR を更新します。</span><button aria-label="修正を頼むのコマンドをコピー">コピー</button></div><div class="choice"><strong>見送る</strong><code>/reject</code><span>この PR だけをマージせずに閉じます。</span><button aria-label="見送るのコマンドをコピー">コピー</button></div></div>
+<p class="hint" role="status" id="copied">コピーだけでは実行されません。Factory の稼働中に、通常は約1分で受け付けます。</p>
+</section>
+<div class="versions">A · fd53596 &nbsp; / &nbsp; B · 1386835</div>
 <footer><div><strong>WAV をダウンロード</strong><span>48 kHz · 16 bit · Stereo</span></div>
-<a download href="BloomEP-22-A-fd53596.wav">↓ A 変更前</a><a download href="BloomEP-22-B-1386835.wav">↓ B 変更後</a></footer>
+<a download href="BloomEP-22-A-da4e33aa6568.wav">↓ A 変更前</a><a download href="BloomEP-22-B-33b28e879c5c.wav">↓ B 変更後</a></footer>
 </main>
 </body>
 </html>
