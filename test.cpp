@@ -55,6 +55,13 @@ int main(){
     assert(std::equal(std::begin(routes),std::end(routes),p.begin()+bloom::matrix));
     used=3;
    }
+   if(std::string_view(preset.name)=="Pillow"){
+    assert(p[3]==.72f&&p[5]==1&&p[6]==.55f);
+    assert(p[9]==.78f&&p[bloom::tremPhase]==60);
+    const float routes[]={1,0,.98f,0, 5,0,-.96f,1, 1,0,.54f,0, 5,0,-1,1};
+    assert(std::equal(std::begin(routes),std::end(routes),p.begin()+bloom::matrix));
+    used=4;
+   }
    for(int i=bloom::matrix+4*used;i<bloom::matrixEnd;i+=4)assert(p[i]==0);
   }
   bloom::Engine e;

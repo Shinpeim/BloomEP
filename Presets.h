@@ -74,6 +74,15 @@ inline auto factoryPresets(){
  crystal[matrix+4]=1; crystal[matrix+5]=1; crystal[matrix+6]=-.6f;
  // Key tracking spreads notes across the stereo field.
  crystal[matrix+8]=6; crystal[matrix+9]=5; crystal[matrix+10]=.95f;
+
+ auto& pillow=bank[6].patch;
+ pillow[3]=.72f; pillow[5]=1; pillow[6]=.55f;
+ pillow[9]=.78f; pillow[tremPhase]=60;
+ // Split ENV 1 * (1.52 - 1.96 * velocity) across four bipolar routes.
+ pillow[matrix]=1; pillow[matrix+2]=.98f;
+ pillow[matrix+4]=5; pillow[matrix+6]=-.96f; pillow[matrix+7]=1;
+ pillow[matrix+8]=1; pillow[matrix+10]=.54f;
+ pillow[matrix+12]=5; pillow[matrix+14]=-1; pillow[matrix+15]=1;
  return bank;
 }
 }
