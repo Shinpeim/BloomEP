@@ -1,4 +1,4 @@
-name: DSP tests
+name: CI
 
 on:
   pull_request:
@@ -18,3 +18,27 @@ jobs:
         with:
           persist-credentials: false
       - run: make test
+
+  plugins:
+    name: macOS plugins
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build Audio Unit
+        run: make au
+      - name: Install and validate Audio Unit
+        run: |
+          components="$HOME/Library/Audio/Plug-Ins/Components"
+          mkdir -p "$components"
+          ditto "build/BloomEP_artefacts/Release/AU/Bloom EP.component" "$components/Bloom EP.component"
+          killall -u "$USER" AudioComponentRegistrar || true
+          auval -v aumu Blep Blab
+      - name: Build VST3
+        run: make vst3
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
