@@ -1,5 +1,9 @@
 #include "Presets.h"
 #include <cassert>
+#include "Baseline.h"
+#include <atomic>
+#include <memory>
+#include <string>
 #include <string_view>
 static void testPedal(int sr){
  bloom::Engine dry,wet;
@@ -75,7 +79,278 @@ static void testPedal(int sr){
   for(float sample:dry.tick())assert(sample==voice.line[written]);
  }
 }
+// Rebuild the DI sum from the unmodulated samples written to each delay line.
+// This checks the audible gain, including resonance, without reading the shared clock.
+static double testTremolo(bloom::Patch patch,int sr,bool shared){
+ using namespace bloom;
+ Engine e;
+ patch[tremSync]=shared;
+ e.target=patch;
+ e.prepare(sr);
+ PedalResonance reference;
+ reference.prepare(sr);
+ double energy=0;
+ const int start[]={sr/20,sr/20+sr/8,sr/20+sr/8,sr/2};
+ const int keys[]={48,55,64,71};
+ for(int i=0;i<sr;++i){
+   for(int j=0;j<4;++j)if(i==start[j])e.on(keys[j],.6f+.07f*j);
+   if(i==sr/4){e.sustain(true);e.off(48);e.off(55);}
+   if(i==sr/2)assert(!e.voices[0].held&&e.voices[0].stage!=3);
+   if(i==sr*4/5)e.sustain(false);
+   const auto actual=e.tick();
+   float sum=0;
+   for(int j=0;j<4;++j)if(i>=start[j]){
+     const auto& v=e.voices[j];
+     const float x=v.line[v.w?v.w-1:v.line.size()-1];
+     const int samples=i+1-(shared?0:start[j]);
+     const double angle=tau*patch[9]*float(1./sr)*samples;
+     sum+=x*float(.8+.2*std::cos(angle));
+   }
+   std::array<float,2> expected{sum,sum};
+   reference.mix(expected,e.pedal);
+   assert(actual[0]==actual[1]);
+   assert(std::abs(actual[0]-expected[0]*std::pow(10.f,patch[20]/20))<1e-6f);
+   energy+=actual[0]*actual[0];
+ }
+ assert(energy>0);
+ return energy;
+}
+
+// Minimal APVTS test double. Like ValueTree, child handles share their data.
+// Only replaceState writes saved PARAM values back to the host parameters.
+struct TestTree {
+ struct Data {
+   std::string type,id,name;
+   float value=0;
+   bool amp=false;
+   std::vector<TestTree> children;
+ };
+ std::shared_ptr<Data> data;
+ TestTree()=default;
+ explicit TestTree(const char* type):data(std::make_shared<Data>()){data->type=type;}
+ bool isValid()const{return bool(data);}
+ struct Text {
+   std::string value;
+   const Text& toString()const{return *this;}
+   std::string toStdString()const{return value;}
+ };
+ Text getProperty(std::string_view key)const{
+   assert(key=="factoryPreset");
+   return {data->name};
+ }
+ bool hasProperty(std::string_view key)const{
+   assert(key=="ampSection");
+   return data->amp;
+ }
+ void removeProperty(std::string_view key,void*){
+   if(key=="factoryPreset")data->name.clear();
+   if(key=="ampSection")data->amp=false;
+ }
+ void setProperty(std::string_view key,const char* value,void*){
+   if(key=="factoryPreset")data->name=value;
+   else {assert(key=="id");data->id=value;}
+ }
+ void setProperty(std::string_view key,float value,void*){
+   if(key=="ampSection")data->amp=value!=0;
+   else {assert(key=="value");data->value=value;}
+ }
+ TestTree getChildWithProperty(std::string_view key,const char* id)const{
+   assert(key=="id");
+   for(auto& child:data->children)if(child.data->id==id)return child;
+   return {};
+ }
+ void appendChild(TestTree child,void*){data->children.push_back(child);}
+ void erase(std::string_view id){
+   auto& children=data->children;
+   children.erase(std::remove_if(children.begin(),children.end(),
+     [&](auto& child){return child.data->id==id;}),children.end());
+ }
+};
+
+struct TestState {
+ struct Parameter {
+   float value=0,lo=0,hi=1;
+   bool changing=false;
+   float convertTo0to1(float x)const{return (x-lo)/(hi-lo);}
+   float getValue()const{return convertTo0to1(value);}
+   void beginChangeGesture(){assert(!changing);changing=true;}
+   void setValueNotifyingHost(float x){
+     assert(changing&&x>=0&&x<=1);
+     value=lo+x*(hi-lo);
+   }
+   void endChangeGesture(){assert(changing);changing=false;}
+ };
+ std::array<Parameter,bloom::count> host{};
+ TestState(){
+   for(int i=0;i<bloom::count;++i){
+     auto& q=bloom::params[i];
+     host[i]={q.init,q.lo,q.hi};
+   }
+ }
+ Parameter* getParameter(std::string_view id){
+   for(int i=0;i<bloom::count;++i)if(id==bloom::params[i].id)return &host[i];
+   return nullptr;
+ }
+ TestTree copyState()const{
+   TestTree root("BloomEP");
+   for(int i=0;i<bloom::count;++i){
+     TestTree child("PARAM");
+     child.setProperty("id",bloom::params[i].id,nullptr);
+     child.setProperty("value",host[i].value,nullptr);
+     root.appendChild(child,nullptr);
+   }
+   return root;
+ }
+ void replaceState(const TestTree& root){
+   assert(root.data->type=="BloomEP"&&root.data->name.empty()&&!root.data->amp);
+   for(auto& child:root.data->children){
+     assert(child.data->type=="PARAM");
+     getParameter(child.data->id)->value=child.data->value;
+   }
+ }
+ void check(const bloom::Patch& patch)const{
+   for(int i=0;i<bloom::count;++i){
+     assert(!host[i].changing);
+     assert(std::abs(host[i].value-patch[i])<.001f);
+   }
+ }
+};
+
+static void testLegacyAudio(){
+ const auto previous=baseline::factoryPresets();
+ const auto current=bloom::factoryPresets();
+ static_assert(baseline::count==bloom::tremSync);
+ assert(previous.size()==7);
+ for(int i=0;i<baseline::count;++i)
+   assert(std::string_view(baseline::params[i].id)==bloom::params[i].id);
+ for(size_t n=0;n<previous.size();++n){
+   assert(std::string_view(previous[n].name)==current[n].name);
+   baseline::Engine before;
+   bloom::Engine after;
+   before.target=previous[n].patch;
+   // Import the original 67 PARAM entries while Shared is active.
+   TestTree saved("BloomEP");
+   saved.setProperty("factoryPreset",previous[n].name,nullptr);
+   saved.setProperty("ampSection",1,nullptr);
+   for(int i=0;i<baseline::count;++i){
+     TestTree child("PARAM");
+     child.setProperty("id",baseline::params[i].id,nullptr);
+     child.setProperty("value",before.target[i],nullptr);
+     saved.appendChild(child,nullptr);
+   }
+   TestState state;
+   std::atomic<int> selected{-1};
+   bloom::applyPreset(state,selected,current,7);
+   assert(state.host[bloom::tremSync].value==1);
+   bloom::restorePresetState(state,selected,current,saved);
+   assert(selected.load()==int(n));
+   for(int i=0;i<bloom::count;++i)after.target[i]=state.host[i].value;
+   assert(after.target==current[n].patch);
+   assert(after.target[bloom::tremSync]==0);
+   assert(std::equal(before.target.begin(),before.target.end(),after.target.begin()));
+   before.prepare(48000);
+   after.prepare(48000);
+   double energy=0;
+   for(int i=0;i<48000;++i){
+     auto play=[i](auto& e){
+       if(i==0)e.on(48,.86f);
+       if(i==4800){e.on(55,.53f);e.on(64,.71f);}
+       if(i==8700)e.sustain(true);
+       if(i==9600){e.off(48);e.off(55);}
+       if(i==15300)e.on(73,.92f);
+       if(i==22000)e.off(64);
+       if(i==26400)e.sustain(false);
+       if(i==32000)e.off(73);
+       return e.tick();
+     };
+     const auto a=play(before),b=play(after);
+     for(int ch=0;ch<2;++ch){
+       assert(std::abs(a[ch]-b[ch])<1e-6f);
+       energy+=a[ch]*a[ch];
+     }
+   }
+   assert(energy>0);
+ }
+}
+
+static void testPresetState(){
+ using namespace bloom;
+ static_assert(tremPhase==66&&tremSync==67&&count==68);
+ assert(std::string_view(params[tremSync].id)=="tremSync"&&params[tremSync].init==0);
+ const auto bank=factoryPresets();
+ const char* names[]={"Original","Surge Rich","Velvet","Crystal","Pillow","Ice Bell",
+                      "Reverse Pickup","Trem Bell","Trem Classic","Trem Warm"};
+ assert(presetIndex(bank,"Original Dry")==0&&presetIndex(bank,"Custom")==-1);
+ for(int n=0;n<10;++n){
+   const int index=presetIndex(bank,names[n]);
+   assert(index==n);
+   const auto& patch=bank[index].patch;
+   assert(patch[tremSync]==(n>=7));
+   TestState state;
+   std::atomic<int> selected{-1};
+   const int opposite=n<7?7:0;
+   applyPreset(state,selected,bank,opposite);
+   applyPreset(state,selected,bank,index);
+   assert(selected.load()==index);
+   state.check(patch);
+   auto saved=savePresetState(state,selected,bank);
+   assert(saved.data->name==names[n]&&saved.data->amp);
+   assert(saved.getChildWithProperty("id","tremSync").data->value==(n>=7));
+   applyPreset(state,selected,bank,opposite);
+   state.check(bank[opposite].patch);
+   restorePresetState(state,selected,bank,saved);
+   assert(selected.load()==index);
+   state.check(patch);
+
+   // Edited values must survive even when they disagree with the preset name.
+   auto edited=patch;
+   edited[tremSync]=1-patch[tremSync];
+   edited[tremPhase]=123;
+   state.host[tremSync].value=edited[tremSync];
+   state.host[tremPhase].value=123;
+   saved=savePresetState(state,selected,bank);
+   applyPreset(state,selected,bank,index);
+   restorePresetState(state,selected,bank,saved);
+   assert(selected.load()==index);
+   state.check(edited);
+
+   if(n<7){
+     applyPreset(state,selected,bank,index);
+     state.host[tremPhase].value=87;
+     saved=savePresetState(state,selected,bank);
+     saved.erase("tremSync");
+     applyPreset(state,selected,bank,7);
+     restorePresetState(state,selected,bank,saved);
+     auto legacy=patch;
+     legacy[tremPhase]=87;
+     state.check(legacy);
+     assert(selected.load()==index);
+
+     saved=savePresetState(state,selected,bank);
+     saved.erase("tremPhase");
+     saved.erase("tremSync");
+     saved.removeProperty("ampSection",nullptr);
+     saved.removeProperty("factoryPreset",nullptr);
+     applyPreset(state,selected,bank,7);
+     state.host[tremPhase].value=90;
+     restorePresetState(state,selected,bank,saved);
+     legacy[tremPhase]=legacy[28]=0;
+     state.check(legacy);
+     assert(selected.load()==-1);
+   }
+ }
+ for(int sr:{44100,48000,96000}){
+   testTremolo(bank[8].patch,sr,false);
+   double levels[3];
+   for(int j=0;j<3;++j)levels[j]=testTremolo(bank[7+j].patch,sr,true);
+   auto bounds=std::minmax_element(levels,levels+3);
+   assert(10*std::log10(*bounds.second / *bounds.first)<1.5);
+ }
+}
+
 int main(){
+ testLegacyAudio();
+ testPresetState();
  {
   auto render=[](float mix,float speaker){
    bloom::Engine e;
@@ -98,7 +373,7 @@ int main(){
  }
  {
   const auto presets=bloom::factoryPresets();
-  assert(presets.size()==7);
+  assert(presets.size()==10);
   const auto& original=presets.front();
   assert(std::string_view(original.name)=="Original");
   auto expected=bloom::initial();
@@ -117,6 +392,19 @@ int main(){
    }
    for(int i:{12,13,14,15,16,17,18,19,24,25,26,27}){
     assert(preset.patch[i]==bloom::params[i].init);
+   }
+   if(n>=7){
+    const float tones[][7]={
+      {.95f,.82f,.35f,.14f,.12f,.23f,-5.3f},
+      {.62f,.66f,.28f,.52f,.45f,.70f,-5.f},
+      {.25f,.32f,.18f,.92f,.88f,1,-4.7f}
+    };
+    const int ids[]={0,21,22,30,31,32,20};
+    auto fixed=bloom::pluginDefaults();
+    for(int j=0;j<7;++j)fixed[ids[j]]=tones[n-7][j];
+    fixed[8]=.4f; fixed[9]=3.8f; fixed[bloom::tremPhase]=0; fixed[bloom::tremSync]=1;
+    assert(preset.patch==fixed);
+    continue;
    }
    if(n<2)continue;
    const bool reverse=std::string_view(preset.name)=="Reverse Pickup";

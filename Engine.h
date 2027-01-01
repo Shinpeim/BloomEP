@@ -8,11 +8,12 @@
 
 namespace bloom {
 constexpr double tau=6.283185307179586;
-enum Choice { continuous, phaseMode, source, destination, via };
+enum Choice { continuous, phaseMode, source, destination, via, syncMode };
 enum Index { mode1=33, mode2, speed2, attack2, decay2, sustain2, release2, chorusDepth, pan, matrix };
 constexpr int slots=6;
 constexpr int matrixEnd=matrix+4*slots;
 constexpr int tremPhase=matrixEnd;
+constexpr int tremSync=tremPhase+1;
 struct Param { const char* id; const char* name; float lo,hi,init; Choice type=continuous; };
 constexpr Param params[]={
  {"bell","Tine",0,1,.56},{"drive","Amp Drive",1,9,3},{"cab","Amp Treble Hz",1300,10000,5200},
@@ -52,11 +53,12 @@ constexpr Param params[]={
  {"src6","6 Source",0,7,0,source},{"dst6","6 Destination",0,5,0,destination},
  {"amt6","6 Amount",-1,1,0},{"via6","6 Scale by",0,2,0,via},
  {"tremPhase","Trem Phase (deg)",0,180,0},
+ {"tremSync","Trem Sync",0,1,0,syncMode},
 };
 constexpr int count=sizeof(params)/sizeof(Param);
 using Patch=std::array<float,count>;
 inline Patch initial(){Patch p{};for(int i=0;i<count;++i)p[i]=params[i].init;return p;}
-static_assert(count==tremPhase+1);
+static_assert(count==tremSync+1);
 struct Voice {
  double offset[2]{};
  float randomValue=0,env2=0,releaseLevel2=0;
@@ -153,7 +155,7 @@ struct Engine {
  std::array<Voice,32> voices;
  Cabinet cab;
  Patch p=initial(),target=p;
- double sr=48000,lfo=0,lfo2=0;
+ double sr=48000,lfo=0,lfo2=0,sharedTrem=0;
  std::uint32_t seed=17413;
  float draw(){
    seed=seed*1664525u+1013904223u;
@@ -166,7 +168,7 @@ struct Engine {
  bool pedal=false;
  float lp[2]{},dc[2]{};
  void prepare(double rate){
-   sr=rate;for(auto& f:tone)f.prepare(sr);cab.factory(sr);pedal=false;lfo=lfo2=0;seed=17413;p=target;
+   sr=rate;for(auto& f:tone)f.prepare(sr);cab.factory(sr);pedal=false;sharedTrem=lfo=lfo2=0;seed=17413;p=target;
    resonance.prepare(sr);
    for(auto& v:voices){v=Voice{};v.line.resize(int(sr*.025)+4);}
    for(int i=0;i<2;i++)lp[i]=dc[i]=0;
@@ -190,9 +192,15 @@ struct Engine {
  }
  std::array<float,2> tick(){
    float dt=1/sr;
-   for(int i=0;i<count;++i)p[i]+=(target[i]-p[i])*(dt*160);
+   for(int i=0;i<tremSync;++i)p[i]+=(target[i]-p[i])*(dt*160);
+   // Crossfade gains over 5 ms. Both clocks run through mode changes.
+   const float step=200*dt;
+   p[tremSync]+=std::clamp(target[tremSync]-p[tremSync],-step,step);
+   sharedTrem=std::fmod(sharedTrem+tau*p[9]*dt,tau);
    double phase1=lfo,phase2=lfo2;
    const double halfPhase=p[tremPhase]*tau/720.0;
+   const double sharedLeft=p[tremSync]>0 ? std::cos(sharedTrem-halfPhase) : 0;
+   const double sharedRight=halfPhase==0 || p[tremSync]==0 ? sharedLeft : std::cos(sharedTrem+halfPhase);
    lfo2=std::fmod(lfo2+tau*p[speed2]*dt,tau);
    lfo=std::fmod(lfo+tau*p[7]*dt,tau);
    std::array<float,2> y{};
@@ -258,9 +266,16 @@ struct Engine {
      v.metal*=1-(5.5+.005*v.freq+15.f*p[31])*dt;
      v.bell*=1-3.1*dt;
      v.body*=1-dt*((v.stage==3?15.f:.32f)+(.00045+.00084*round*upper)*v.freq);
-     // Centre the phase spread around the original note-local oscillator.
-     const float leftGain=1-depth*.5*(1-std::cos(v.trem-halfPhase));
-     const float rightGain=halfPhase==0 ? leftGain : 1-depth*.5*(1-std::cos(v.trem+halfPhase));
+     auto tremGain=[&](double offset,double shared){
+       double wave=shared;
+       if(p[tremSync]<1){
+         wave=std::cos(v.trem+offset);
+         if(p[tremSync]>0)wave+=p[tremSync]*(shared-wave);
+       }
+       return float(1-depth*.5*(1-wave));
+     };
+     const float leftGain=tremGain(-halfPhase,sharedLeft);
+     const float rightGain=halfPhase==0 ? leftGain : tremGain(halfPhase,sharedRight);
      for(int ch=0;ch<2;ch++){
        float delay=sr*(.014+(.0026+.001*double(width-2.6f))*std::sin(v.chor+ch*1.8));
        y[ch]+=std::sqrt(1+(ch?balance:-balance))*(ch?rightGain:leftGain)*((1-mix)*x+mix*v.tap(delay));

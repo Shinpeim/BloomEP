@@ -14,6 +14,14 @@ macOS 12以降（Apple Silicon / Intel）に対応しています。Logic Proで
 
 どのプリセットを選んでも、AMPとOutputを含む全パラメータがその音色の設定に切り替わります。
 
+全体に一定のトレモロをかけるには、次の3音色をお試しください。いずれも3.8 Hz、深さ40%、左右の位相差0°で、AMPはMix 0%です。
+
+- **Trem Bell** は硬めのタッチで、打鍵直後に明瞭なベルの響きが立ちます。
+- **Trem Classic** は自然な粒立ちで、和音でも一音ずつの輪郭が残ります。
+- **Trem Warm** はアタックとベルを抑えた、丸く温かい音です。
+
+BASE VALUES の「Trem Sync」を Shared にすると、全音が共通の周期で揺れます。ペダルで低音を残して高音を重ねても、揺れの周期は打鍵でリセットされません。速さは Trem Rate Hz で決まり、Shared ではマトリクスの Trem Rate への変調は効きません。Trem Depth への変調は音ごとに効きます。「Trem Phase」は左右の位相差です。既存の7音色と旧設定では、従来どおり打鍵ごとに揺れが始まる Per Note が選ばれます。
+
 「Original」を選ぶと、AMPとOutputを含む全パラメータが起動時の値に戻ります（Mix 0%、Output −6 dB）。
 
 Tone画面のAMPでMixを上げると、DI音にアンプ音が加わります。初期値は0%です。Driveで歪み、Trebleで高域を調整できます。Speakerはアンプのライン音（0%）と内蔵キャビネットIRを通した音（100%）のバランスです。「Surge Rich」はMix 0%、Output −6 dBです。

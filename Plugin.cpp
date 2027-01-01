@@ -9,14 +9,14 @@ class Piano final : public juce::AudioProcessor {
      {},{"Global","Retrigger","Random Phase"},
      {"Off","ENV 1","ENV 2","LFO 1","LFO 2","Velocity","Key Tracking","Random per Voice"},
      {"Trem Depth","Trem Rate","Chorus Mix","Chorus Rate","Chorus Depth","Pan"},
-     {"None","ENV 1","ENV 2"}
+     {"None","ENV 1","ENV 2"},{"Per Note","Shared"}
    };
    const auto defaults=bloom::pluginDefaults();
    for(int i=0;i<bloom::count;++i){
      const auto& q=bloom::params[i];
      if(q.type!=bloom::continuous){
        l.add(std::make_unique<juce::AudioParameterChoice>(
-         juce::ParameterID{q.id,1},q.name,choices[q.type],int(defaults[i])));
+         juce::ParameterID{q.id,i==bloom::tremSync?3:1},q.name,choices[q.type],int(defaults[i])));
        continue;
      }
      const bool phase=&q==&bloom::params[bloom::tremPhase];
@@ -97,40 +97,13 @@ public:
  bool hasEditor()const override{return true;}
  juce::AudioProcessorEditor* createEditor()override;
  void getStateInformation(juce::MemoryBlock& dest)override{
-   if(auto xml=state.copyState().createXml()){
-     const int index=selectedPreset.load();
-     if(index>=0)xml->setAttribute("factoryPreset",bank[index].name);
-     xml->setAttribute("ampSection",1);
+   if(auto xml=bloom::savePresetState(state,selectedPreset,bank).createXml())
      copyXmlToBinary(*xml,dest);
-   }
  }
  void setStateInformation(const void* data,int size)override{
    if(auto xml=getXmlFromBinary(data,size))
-     if(xml->hasTagName("BloomEP")){
-       // Discard legacy external IRs before importing the remaining state.
-       xml->removeAttribute("irData");xml->removeAttribute("irTitle");
-       auto name=xml->getStringAttribute("factoryPreset");
-       if(name=="Original Dry")name="Original"; // Keep the saved parameter values.
-       xml->removeAttribute("factoryPreset");
-       int index=-1;
-       for(size_t i=0;i<bank.size();++i)
-         if(name==bank[i].name)index=int(i);
-       const bool legacy=!xml->hasAttribute("ampSection");
-       xml->removeAttribute("ampSection");
-       auto tree=juce::ValueTree::fromXml(*xml);
-       if(legacy){
-         // Previous builds bypassed the amp regardless of the saved Mix.
-         const auto mixId=bloom::params[28].id;
-         auto mix=tree.getChildWithProperty("id",mixId);
-         if(mix.isValid())mix.setProperty("value",0.f,nullptr);
-         else tree.appendChild(juce::ValueTree("PARAM",{{"id",mixId},{"value",0.f}}),nullptr);
-       }
-       const auto id=bloom::params[bloom::tremPhase].id;
-       if(!tree.getChildWithProperty("id",id).isValid())
-         tree.appendChild(juce::ValueTree("PARAM",{{"id",id},{"value",0.f}}),nullptr);
-       state.replaceState(tree);
-       selectedPreset.store(index);
-     }
+     if(xml->hasTagName("BloomEP"))
+       bloom::restorePresetState(state,selectedPreset,bank,juce::ValueTree::fromXml(*xml));
  }
 };
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter(){return new Piano();}
@@ -224,16 +197,7 @@ public:
    presets.onChange=[this]{
      const int index=presets.getSelectedItemIndex();
      if(index<0)return;
-     const auto& patch=processorRef.bank[index].patch;
-     for(int i=0;i<bloom::count;++i){
-       auto* param=state.getParameter(bloom::params[i].id);
-       const float value=param->convertTo0to1(patch[i]);
-       if(param->getValue()==value)continue;
-       param->beginChangeGesture();
-       param->setValueNotifyingHost(value);
-       param->endChangeGesture();
-     }
-     processorRef.selectedPreset.store(index);
+     bloom::applyPreset(state,processorRef.selectedPreset,processorRef.bank,index);
      timerCallback();
    };
    timerCallback();
@@ -264,6 +228,8 @@ public:
    }
    label("Try   LFO 2   >   Pan      Amount +0.90      Scale by ENV 1     /     Hold a chord to hear the stereo movement grow.",20,446,860);
    label("BASE VALUES",20,481,180,true);
+   label(bloom::params[bloom::tremSync].name,308,481,134);
+   control(bloom::tremSync,442,481,148);
    label(bloom::params[bloom::tremPhase].name,598,481,134);
    control(bloom::tremPhase,732,481,148);
    int base[]={8,9,bloom::pan,10,11,bloom::chorusDepth};
