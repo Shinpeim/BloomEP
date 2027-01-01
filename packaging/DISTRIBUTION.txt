@@ -1,0 +1,30 @@
+Bloom EP — AU / VST3
+
+この配布物のプラグイン全体には GNU AGPL v3 を適用します。
+Bloom EP 独自のソースは MIT のままです。各依存部分の条件は
+Licenses/ とソース内の表示をご覧ください。無保証です。
+対応ソースとビルド手順は下記のとおりです。
+
+Bloom EP original source © 2027 Shinpeim (MIT, see LICENSE).
+JUCE © Raw Material Software Limited (GNU AGPL v3).
+The combined plug-ins are distributed under GNU AGPL version 3.
+You may copy, modify and redistribute them under those terms.
+There is NO WARRANTY. See Licenses/AGPL-3.0.txt for the full terms.
+Third-party terms and notices are preserved in Licenses/ and the source.
+VST3 SDK 3.8.0 © 2025 Steinberg Media Technologies GmbH (MIT).
+AudioUnitSDK © Apple Inc. and SheenBidi © Muhammad Tayyab Akram (Apache 2.0).
+This software is based in part on the work of the Independent JPEG Group.
+
+対応ソース / Corresponding source
+Extract both archives in the same directory. On macOS with Xcode Command
+Line Tools and CMake 3.22+ installed, run from this directory:
+
+  tar -xzf BloomEP-source.tar.gz
+  tar -xzf JUCE-source.tar.gz
+  cd BloomEP-source
+  cmake -S . -B build -DFETCHCONTENT_SOURCE_DIR_JUCE="$PWD/../JUCE" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
+  cmake --build build --target BloomEP_AU BloomEP_VST3 --parallel 4
+
+The plug-ins are under build/BloomEP_artefacts/Release/{AU,VST3}.
+For local installation follow packaging/README.txt in BloomEP-source.
+See .github/workflows/test.yml for the original build and signing steps.

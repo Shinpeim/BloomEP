@@ -30,7 +30,9 @@ MacでのビルドにはXcode Command Line Tools、Git、CMakeが必要です。
 
 ### ライセンス
 
-Bloom EPのコードは[MIT License](LICENSE)です。[JUCE](https://github.com/juce-framework/JUCE)には独自のライセンスが適用されます。
+Bloom EP独自のソースコードは[MIT](LICENSE)です。JUCEを組み込んだAU・VST3は[GNU AGPL v3](packaging/AGPL-3.0.txt)で配布します。VST3 SDK 3.8.0はMITです。
+
+配布ZIPの `DISTRIBUTION.txt` に対応ソースの展開・ビルド手順、`Licenses/` に各ライセンスを収録します。[旧版](LICENSE_AUDIT.md)では同じリリースの `BloomEP-source-and-licenses.zip` を取得してください。旧版のVST3 SDK部分にはGPLv3が適用されます。
 
 ## English
 
@@ -60,4 +62,6 @@ Building on a Mac requires Xcode Command Line Tools, Git, and CMake. The first b
 
 ### License
 
-The Bloom EP code is available under the [MIT License](LICENSE). [JUCE](https://github.com/juce-framework/JUCE) is subject to its own license.
+Bloom EP’s original source is [MIT-licensed](LICENSE). The AU and VST3 plug-ins incorporating JUCE are distributed under [GNU AGPL v3](packaging/AGPL-3.0.txt). VST3 SDK 3.8.0 is MIT-licensed.
+
+See `DISTRIBUTION.txt` in the ZIP for corresponding source and build instructions, and `Licenses/` for notices. For [earlier releases](LICENSE_AUDIT.md), download `BloomEP-source-and-licenses.zip` from the same release. The earlier VST3 SDK portion is covered by GPLv3.
