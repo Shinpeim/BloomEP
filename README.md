@@ -2,6 +2,12 @@
 
 Rhodes系エレピの各音に独立した揺れを付けられる、AU / VST3 音源の試作です。先に伸ばした和音を揺らしながら、新しく弾いた音は中央からまっすぐ立ち上げられます。
 
+## プリセット
+
+画面上部の「Load preset」で「Slow Tide」を選び、和音を伸ばしながら短いメロディを弾いてみてください。各音のトレモロは1.7秒で深さ65%に達し、2.8秒かけて6.2 Hzから1.08 Hzまで減速します。左右の位相差は90°です。
+
+「Original」で音色と変調を初期値に戻せます。どちらを選んでも出力レベルとアンプ・IRの設定は維持されます。
+
 ## Macにインストールする
 
 [最新版のBloomEP-macOS.zip](https://github.com/Shinpeim/BloomEP/releases/latest/download/BloomEP-macOS.zip) を展開し、DAWを終了して必要な形式をコピーしてください。macOS 12以降のApple Silicon / Intel対応です。

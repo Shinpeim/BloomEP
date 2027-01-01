@@ -1,3 +1,4 @@
+#include "Presets.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "Engine.h"
 #include "IR.h"
@@ -132,6 +133,7 @@ class Panel final : public juce::AudioProcessorEditor {
  juce::OwnedArray<juce::ComboBox> menus;
  juce::OwnedArray<State::SliderAttachment> sliderLinks;
  juce::OwnedArray<State::ComboBoxAttachment> menuLinks;
+ juce::ComboBox presets;
  juce::TextButton page{"Tone"};
  std::vector<juce::Component*> routing, tone;
  bool editingTone=false;
@@ -171,6 +173,27 @@ class Panel final : public juce::AudioProcessorEditor {
 public:
  explicit Panel(Piano& piano):AudioProcessorEditor(piano),state(piano.state){
    setSize(900,614);
+   addAndMakeVisible(presets);
+   presets.setBounds(292,12,152,28);
+   presets.setTextWhenNothingSelected("Load preset");
+   for(const auto& preset:bloom::factoryPresets())
+     presets.addItem(preset.name,presets.getNumItems()+1);
+   presets.onChange=[this]{
+     const int index=presets.getSelectedItemIndex();
+     if(index<0)return;
+     const auto patch=bloom::factoryPresets()[index].patch;
+     presets.setSelectedId(0,juce::dontSendNotification);
+     for(int i=0;i<bloom::count;++i){
+       // Preserve output and the bypassed amp/cab settings.
+       if(i==20||i==1||i==2||i==27||i==28||i==29)continue;
+       auto* param=state.getParameter(bloom::params[i].id);
+       const float value=param->convertTo0to1(patch[i]);
+       if(param->getValue()==value)continue;
+       param->beginChangeGesture();
+       param->setValueNotifyingHost(value);
+       param->endChangeGesture();
+     }
+   };
    addAndMakeVisible(page);
    page.setBounds(765,12,115,28);
    page.onClick=[this]{editingTone=!editingTone;showPage();};
@@ -218,7 +241,7 @@ public:
    g.setColour(juce::Colour(0xff26353c));
    for(int y:{0,201,475})g.fillRect(0,y,getWidth(),y==0?50:2);
    g.setColour(juce::Colours::white);g.setFont(18.f);
-   g.drawText("Bloom EP    /    NekotgataSounds",24,0,410,50,juce::Justification::centredLeft);
+   g.drawText("Bloom EP    /    NekotgataSounds",24,0,264,50,juce::Justification::centredLeft);
  }
 };
 juce::AudioProcessorEditor* Piano::createEditor(){return new Panel(*this);}

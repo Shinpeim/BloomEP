@@ -1,6 +1,28 @@
-#include "Engine.h"
+#include "Presets.h"
 #include <cassert>
+#include <string_view>
 int main(){
+ {
+  const auto presets=bloom::factoryPresets();
+  assert(presets.front().patch==bloom::initial());
+  bloom::Engine e;
+  const auto tide=std::find_if(presets.begin(),presets.end(),[](const auto& p){
+   return std::string_view(p.name)=="Slow Tide";
+  });
+  assert(tide!=presets.end());
+  e.target=tide->patch;
+  e.target[28]=0;
+  e.prepare(48000);
+  assert(e.target[bloom::tremPhase]==90);
+  e.on(52,.7f);
+  for(int i=0;i<48000*3;++i)e.tick();
+  e.on(72,.8f);
+  e.tick();
+  const auto& held=e.voices[0];
+  assert(std::abs(held.delta[0]-.65f)<.001f);
+  assert(std::abs(e.target[9]+held.delta[1]-1.08f)<.001f);
+  assert(e.voices[1].delta[0]<.001f);
+ }
  for(int sr:{44100,48000,96000}){
   bloom::Engine e;e.prepare(sr);
   e.on(52,.8f);
