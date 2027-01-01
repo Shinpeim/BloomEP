@@ -25,7 +25,7 @@ int main(){
  {
   const auto presets=bloom::factoryPresets();
   assert(presets.front().patch==bloom::initial());
-  assert(presets.size()==11);
+  assert(presets.size()==9);
   assert(!presets[0].controls(28)&&!presets[1].controls(28));
   for(size_t n=2;n<presets.size();++n){
    const auto& preset=presets[n];

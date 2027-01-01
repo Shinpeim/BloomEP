@@ -56,9 +56,7 @@ inline auto factoryPresets(){
    rhodes("Funk", .68f, .95f, .35f, .4f, .5f, .72f, 4.8f, 5600, 1, .9f, .35f, -10.70f),
    rhodes("Pillow", 0, 0, 0, 1, 1, 1, 1, 1300, 1, 1, 0, 2.19f),
    rhodes("Ice Bell", 1, 0, 0, 0, 0, 0, 1, 10000, 0, 0, 0, -0.04f),
-   rhodes("Beast", 1, 1, 1, 0, .1f, 0, 9, 8500, 1, 1, .5f, -15.35f),
    rhodes("Reverse Pickup", .8f, .2f, -1, .5f, .4f, 1, 1, 9000, 0, 0, .28f, -1.51f),
-   rhodes("Wooden", .1f, .1f, 0, 0, 1, .5f, 3, 6000, 1, .4f, 1, -7.34f),
  };
  auto& velvet=bank[3].patch;
  velvet[3]=.85f; velvet[5]=1; velvet[6]=.6f;
