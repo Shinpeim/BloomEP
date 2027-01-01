@@ -1,7 +1,6 @@
 #include "Presets.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "Engine.h"
-#include "IR.h"
 class Piano final : public juce::AudioProcessor {
  using State=juce::AudioProcessorValueTreeState;
  static State::ParameterLayout layout(){
@@ -45,10 +44,6 @@ class Piano final : public juce::AudioProcessor {
  }
  State state{*this,nullptr,"BloomEP",layout()};
  bloom::Engine engine;
- juce::CriticalSection irLock;
- juce::MemoryBlock stored;
- juce::String label="Internal / Studio 12 (synthetic)";
- double rate=48000;
  std::array<std::atomic<float>*,bloom::count> values{};
  void sync(){
    for(int i=0;i<bloom::count;++i)engine.target[i]=values[i]->load();
@@ -78,23 +73,8 @@ public:
    return l.getMainOutputChannelSet()==juce::AudioChannelSet::stereo()&&l.getMainInputChannelSet().isDisabled();
  }
  void prepareToPlay(double sr,int)override{
-   const juce::ScopedLock lock(irLock);
-   rate=sr;sync();engine.prepare(sr);
-   if(stored.getSize()){
-     bloom::Cabinet next;
-     if(readIR(stored,sr,next))std::swap(engine.cab,next);
-   }
+   sync();engine.prepare(sr);
  }
- bool install(juce::MemoryBlock bytes,juce::String title){
-   const juce::ScopedLock lock(irLock);
-   bloom::Cabinet next;
-   if(bytes.getSize()>1048576||!readIR(bytes,rate,next))return false;
-   {const juce::ScopedLock audio(getCallbackLock());std::swap(engine.cab,next);}
-   stored=std::move(bytes);
-   label=stored.getSize()?title:"Internal / Studio 12 (synthetic)";
-   return true;
- }
- juce::String currentIR(){const juce::ScopedLock lock(irLock);return label;}
  void releaseResources()override{engine.stop(true);}
  void reset()override{engine.stop(true);}
  void processBlock(juce::AudioBuffer<float>& b,juce::MidiBuffer& midi)override{
@@ -117,22 +97,16 @@ public:
  juce::AudioProcessorEditor* createEditor()override;
  void getStateInformation(juce::MemoryBlock& dest)override{
    if(auto xml=state.copyState().createXml()){
-     const juce::ScopedLock lock(irLock);
      const int index=selectedPreset.load();
      if(index>=0)xml->setAttribute("factoryPreset",bank[index].name);
      xml->setAttribute("ampSection",1);
-     xml->setAttribute("irData",stored.toBase64Encoding());
-     xml->setAttribute("irTitle",label);
      copyXmlToBinary(*xml,dest);
    }
  }
  void setStateInformation(const void* data,int size)override{
    if(auto xml=getXmlFromBinary(data,size))
      if(xml->hasTagName("BloomEP")){
-       juce::MemoryBlock bytes;
-       auto encoded=xml->getStringAttribute("irData");
-       if(encoded.isNotEmpty()&&!bytes.fromBase64Encoding(encoded))return;
-       if(!install(std::move(bytes),xml->getStringAttribute("irTitle")))return;
+       // Discard legacy external IRs before importing the remaining state.
        xml->removeAttribute("irData");xml->removeAttribute("irTitle");
        const auto name=xml->getStringAttribute("factoryPreset");
        xml->removeAttribute("factoryPreset");
