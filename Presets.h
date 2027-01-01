@@ -90,6 +90,9 @@ inline auto factoryPresets(){
  // ENV 1 fades in per-note, random-phase LFO 1 panning.
  iceBell[matrix]=3; iceBell[matrix+1]=5;
  iceBell[matrix+2]=.80f; iceBell[matrix+3]=1;
+ // Velocity sets chorus mix independently for each note.
+ iceBell[11]=.52f; iceBell[chorusDepth]=2.6f;
+ iceBell[matrix+4]=5; iceBell[matrix+5]=2; iceBell[matrix+6]=.55f;
 
  auto& reverse=bank[8].patch;
  reverse[3]=.68f; reverse[5]=1; reverse[6]=.22f;

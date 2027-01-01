@@ -67,9 +67,10 @@ int main(){
    if(std::string_view(preset.name)=="Ice Bell"){
     assert(p[3]==.38f&&p[5]==1&&p[6]==.35f);
     assert(p[7]==.46f&&p[bloom::mode1]==2);
-    const float route[]={3,5,.80f,1};
+    assert(p[11]==.52f&&p[bloom::chorusDepth]==2.6f);
+    const float route[]={3,5,.80f,1, 5,2,.55f,0};
     assert(std::equal(std::begin(route),std::end(route),p.begin()+bloom::matrix));
-    used=1;
+    used=2;
    }
    if(reverse){
     assert(p[3]==.68f&&p[5]==1&&p[6]==.22f);
