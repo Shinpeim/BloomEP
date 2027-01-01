@@ -1,4 +1,25 @@
-# Bloom EP 0.6 — Logic Pro 用ステレオ音源の試作
+# Bloom EP
+
+Rhodes系エレピの各音に独立した揺れを付けられる、AU / VST3 音源の試作です。先に伸ばした和音を揺らしながら、新しく弾いた音は中央からまっすぐ立ち上げられます。
+
+## 開発コマンド
+
+| コマンド | 動作 |
+| --- | --- |
+| `make test` | C++17で発音、IR畳み込み、モジュレーションのテストを実行 |
+| `make demo` | C++17とFFmpegで out/BloomEP-Motion.wav を作成 |
+| `make au` / `make vst3` | CMakeで各プラグインをビルド |
+| `make doctor` | 開発ツール、GitHub CLIのログイン名とリモートを確認。ghの認証はビルドには不要 |
+
+## v0.7 のモジュレーション
+
+6スロットで Source、Destination、Amount、Scale by を選択します。固定ルートに加算するため、初期状態では全スロットが Off です。ENV 1 は Motion ADSR、LFO 1 は Mod LFO。ENV 2 と LFO 2 は独立して設定できます。
+
+- Source は ENV 1/2、LFO 1/2、Velocity、Key Tracking（MIDI 60中心、上下36半音で最大）、Random per Voice。
+- Destination は Trem Depth、Trem Rate、Chorus Mix、Chorus Rate、Chorus Depth、Pan。Amount ±1でそれぞれ ±1、±8 Hz、±1、±3 Hz、±7 ms、±1。Scale by に ENV を選ぶと、変調の深さが各音のエンベロープに従います。
+- 位相設定は次の打鍵から適用されます。Global は全音が共通の位相、Retrigger は打鍵ごとに位相ゼロ、Random Phase は打鍵ごとに異なる開始位相です。Random はエンジン準備時にシードを固定します。
+
+デモはヘッドホン推奨。LFO 2 → Pan、Amount 0.95、Scale by ENV 2、DI、コーラスとトレモロなし。各8秒の前半が同時打鍵、後半が分散和音です。0秒からGlobal、8秒からRetrigger、16秒からRandom Phaseです。
 
 ## Macでのビルド
 
@@ -19,9 +40,9 @@ auval -v aumu Blep Blab
 
 Logic のソフトウェア音源トラックで AU Instruments → Bloom Lab → Bloom EP → Stereo を選びます。VST3 が必要ならターゲットを BloomEP_VST3 に変更します。ビルド済みバイナリは含みません。Macでのビルド、auval、Logicでの保存復元は未検証です。
 
-## 0.6 の試奏
+## 発音とエフェクト
 
-32音のモード合成 → 各音のステレオコーラスとトレモロ → 各音の入力ゲイン → 合算 → 非対称ソフトクリップ → ハイパスとトレブル調整 → キャビネットIR。Mark I風の音を狙った独自の近似です。特定のアンプや鍵盤の実測モデルではありません。0.5と同じプラグインIDを使うので、比較する場合は旧版を別途保管してください。旧曲の音色は変わります。Tine Beating の発音処理とパラメータを削除し、Round Voicing の初期値は0.88です。旧版のオートメーションの互換性は未検証です。
+32音のモード合成 → 各音のステレオコーラスとトレモロ → 各音の入力ゲイン → 合算 → 非対称ソフトクリップ → ハイパスとトレブル調整 → キャビネットIR。Mark I風の音を狙った独自の近似です。特定のアンプや鍵盤の実測モデルではありません。旧版と同じプラグインIDを使うので、比較する場合は旧版を別途保管してください。旧曲の音色は変わります。Tine Beating の発音処理とパラメータを削除し、Round Voicing の初期値は0.88です。旧版のオートメーションの互換性は未検証です。
 
 - 最初は Amp Mix を0にして、Tine（金属的な余韻）、Bark（強打時の奇数倍音）、Pickup offset（第2倍音の符号と量）、Damper（離鍵時の短い振動）を調整します。完全な素音にするには下記の揺れも切ります。
 - Amp Mix を1に戻し、Cab IR Mix を0と1で比較してください。Velocity to Drive は各音のアンプへの入力を打鍵に応じて調整します。アンプ自体は全音共通です。強い歪みには折り返しが生じ得ます。
@@ -34,7 +55,7 @@ Load WAV IR からモノまたはステレオのWAVを選択します。8〜192 
 
 Internal は合成したスピーカー応答に戻します。Studio12-synthetic.wav は同じ式で生成した48 kHzの動作確認用IRです。48 kHzの空のプロジェクトで読み込み、内蔵時と比較できます。Logicを再起動してプロジェクトを開き、IR名の復元も確認してください。
 
-## 比較音源
+## 基準音源（demo.cpp）
 
 demo.cpp は5秒ずつ、Dmaj7に2秒後にE5を重ねたものと、同じE5を単独で鳴らしたものを出力します。DI、モジュレーションなし、出力補正 +9.31 dB。比較用WAVにはこの2区間の間に、A3の第3倍音だけを除いた検証用の5秒も挿入しています。この検証用の処理は製品の発音モデルには含めていません。
 
@@ -52,3 +73,8 @@ c++ -std=c++17 -O2 verify.cpp -o verify && ./verify
 c++ -std=c++17 -O2 demo.cpp -o demo
 ./demo | ffmpeg -f f32le -ar 48000 -ac 2 -i - comparison.wav
 ```
+
+
+## ライセンス
+
+Bloom EP のコードは [MIT License](LICENSE) です。ビルド時に取得する [JUCE](https://github.com/juce-framework/JUCE/tree/8.0.6) には独自のライセンスが適用されます。バイナリ配布時には依存ライブラリの条件も確認してください。
