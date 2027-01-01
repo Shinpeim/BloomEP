@@ -5,9 +5,21 @@ class Piano final : public juce::AudioProcessor {
  using State=juce::AudioProcessorValueTreeState;
  static State::ParameterLayout layout(){
    State::ParameterLayout l;
-   for(auto q:bloom::params)
+   const juce::StringArray choices[]={
+     {},{"Global","Retrigger","Random Phase"},
+     {"Off","ENV 1","ENV 2","LFO 1","LFO 2","Velocity","Key Tracking","Random per Voice"},
+     {"Trem Depth","Trem Rate","Chorus Mix","Chorus Rate","Chorus Depth","Pan"},
+     {"None","ENV 1","ENV 2"}
+   };
+   for(auto q:bloom::params){
+     if(q.type!=bloom::continuous){
+       l.add(std::make_unique<juce::AudioParameterChoice>(
+         juce::ParameterID{q.id,1},q.name,choices[q.type],int(q.init)));
+       continue;
+     }
      l.add(std::make_unique<juce::AudioParameterFloat>(
        juce::ParameterID{q.id,1},q.name,juce::NormalisableRange<float>{q.lo,q.hi,.001f},q.init));
+   }
    return l;
  }
  State state{*this,nullptr,"BloomEP",layout()};

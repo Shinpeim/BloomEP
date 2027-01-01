@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <cstdint>
 #include "Cabinet.h"
 #include <array>
 #include <cmath>
@@ -7,7 +8,10 @@
 
 namespace bloom {
 constexpr double tau=6.283185307179586;
-struct Param { const char* id; const char* name; float lo,hi,init; };
+enum Choice { continuous, phaseMode, source, destination, via };
+enum Index { mode1=33, mode2, speed2, attack2, decay2, sustain2, release2, chorusDepth, pan, matrix };
+constexpr int slots=6;
+struct Param { const char* id; const char* name; float lo,hi,init; Choice type=continuous; };
 constexpr Param params[]={
  {"bell","Tine",0,1,.56},{"drive","Amp Drive",1,9,3},{"cab","Amp Treble Hz",1300,10000,5200},
  {"a","Motion Attack s",.002,4,1.1},{"d","Motion Decay s",.01,4,.65},
@@ -27,12 +31,35 @@ constexpr Param params[]={
  {"amp","Amp Mix",0,1,1},{"ir","Cab IR Mix",0,1,1},
  {"soft","Hammer Softness",0,1,.68},
  {"felt","Bell Damping",0,1,.65},
- {"round","Round Voicing",0,1,.88}
+ {"round","Round Voicing",0,1,.88},
+ {"mode1","LFO 1 Phase",0,2,0,phaseMode},{"mode2","LFO 2 Phase",0,2,1,phaseMode},
+ {"hz2","LFO 2 Hz",.03,12,.8},
+ {"a2","ENV 2 Attack s",.002,4,.35},{"d2","ENV 2 Decay s",.01,4,.5},
+ {"s2","ENV 2 Sustain",0,1,.8},{"r2","ENV 2 Release s",.01,2,.1},
+ {"width","Chorus Depth ms",0,7,2.6},{"pan","Pan",-1,1,0},
+ {"src1","1 Source",0,7,0,source},{"dst1","1 Destination",0,5,0,destination},
+ {"amt1","1 Amount",-1,1,0},{"via1","1 Scale by",0,2,0,via},
+ {"src2","2 Source",0,7,0,source},{"dst2","2 Destination",0,5,0,destination},
+ {"amt2","2 Amount",-1,1,0},{"via2","2 Scale by",0,2,0,via},
+ {"src3","3 Source",0,7,0,source},{"dst3","3 Destination",0,5,0,destination},
+ {"amt3","3 Amount",-1,1,0},{"via3","3 Scale by",0,2,0,via},
+ {"src4","4 Source",0,7,0,source},{"dst4","4 Destination",0,5,0,destination},
+ {"amt4","4 Amount",-1,1,0},{"via4","4 Scale by",0,2,0,via},
+ {"src5","5 Source",0,7,0,source},{"dst5","5 Destination",0,5,0,destination},
+ {"amt5","5 Amount",-1,1,0},{"via5","5 Scale by",0,2,0,via},
+ {"src6","6 Source",0,7,0,source},{"dst6","6 Destination",0,5,0,destination},
+ {"amt6","6 Amount",-1,1,0},{"via6","6 Scale by",0,2,0,via},
 };
 constexpr int count=sizeof(params)/sizeof(Param);
 using Patch=std::array<float,count>;
 inline Patch initial(){Patch p{};for(int i=0;i<count;++i)p[i]=params[i].init;return p;}
+static_assert(count==matrix+4*slots);
 struct Voice {
+ double offset[2]{};
+ float randomValue=0,env2=0,releaseLevel2=0;
+ int stage2=0;
+ float delta[6]{};
+
  int key=-1,stage=0,w=0,valid=0;
  bool held=true;
  double freq=0,phase=0,trem=0,chor=0;
@@ -45,7 +72,7 @@ struct Voice {
    line=std::move(buffer);
    key=k;vel=v;freq=440*std::exp2((k-69)/12.);
  }
- void release(){if(stage!=3){stage=3;keyoff=1;startRelease=env;}}
+ void release(){if(stage!=3){stage=stage2=3;releaseLevel2=env2;keyoff=1;startRelease=env;}}
  float tap(float d)const{
    int i=int(d),n=int(line.size());
    if(i+1>valid)return 0;
@@ -80,11 +107,20 @@ struct Engine {
  std::array<Voice,32> voices;
  Cabinet cab;
  Patch p=initial(),target=p;
- double sr=48000,lfo=0;
+ double sr=48000,lfo=0,lfo2=0;
+ std::uint32_t seed=17413;
+ float draw(){
+   seed=seed*1664525u+1013904223u;
+   return float(seed>>8)/16777216.f;
+ }
+ void setPhase(Voice& v,int j,double phase){
+   int mode=int(target[mode1+j]);
+   v.offset[j]=mode==0?0:(mode==1?0:tau*draw())-phase;
+ }
  bool pedal=false;
  float lp[2]{},dc[2]{};
  void prepare(double rate){
-   sr=rate;for(auto& f:tone)f.prepare(sr);cab.factory(sr);pedal=false;lfo=0;p=target;
+   sr=rate;for(auto& f:tone)f.prepare(sr);cab.factory(sr);pedal=false;lfo=lfo2=0;seed=17413;p=target;
    for(auto& v:voices){v=Voice{};v.line.resize(int(sr*.025)+4);}
    for(int i=0;i<2;i++)lp[i]=dc[i]=0;
  }
@@ -95,6 +131,8 @@ struct Engine {
      if(v.body*v.vel<dst->body*dst->vel)dst=&v;
    }
    dst->strike(k,vel);
+   dst->randomValue=2*draw()-1;
+   setPhase(*dst,0,lfo);setPhase(*dst,1,lfo2);
  }
  void off(int k){for(auto& v:voices)if(v.key==k&&v.held){v.held=false;if(!pedal)v.release();}}
  void sustain(bool down){pedal=down;if(!down)for(auto& v:voices)if(!v.held)v.release();}
@@ -106,7 +144,8 @@ struct Engine {
  std::array<float,2> tick(){
    float dt=1/sr;
    for(int i=0;i<count;++i)p[i]+=(target[i]-p[i])*(dt*160);
-   float mod=std::sin(lfo);
+   double phase1=lfo,phase2=lfo2;
+   lfo2=std::fmod(lfo2+tau*p[speed2]*dt,tau);
    lfo=std::fmod(lfo+tau*p[7]*dt,tau);
    std::array<float,2> y{};
    for(auto& v:voices){
@@ -117,9 +156,29 @@ struct Engine {
        case 2: v.env=p[5];break;
        case 3: v.env=std::max(0.f,v.env-dt*v.startRelease/p[6]);break;
      }
+     switch(v.stage2){
+       case 0: v.env2+=dt/p[attack2];if(v.env2>=1){v.env2=1;v.stage2=1;}break;
+       case 1: v.env2-=dt*(1-p[sustain2])/p[decay2];if(v.env2<=p[sustain2])v.stage2=2;break;
+       case 2: v.env2=p[sustain2];break;
+       case 3: v.env2=std::max(0.f,v.env2-dt*v.releaseLevel2/p[release2]);break;
+     }
+     float mod=std::sin(phase1+v.offset[0]);
+     float sources[]={0,v.env,v.env2,mod,float(std::sin(phase2+v.offset[1])),
+                      v.vel,std::clamp((v.key-60)/36.f,-1.f,1.f),v.randomValue};
+     float scale[]={1,v.env,v.env2};
+     float sum[6]{};
+     for(int i=matrix;i<count;i+=4){
+       int src=int(target[i]);
+       if(src)sum[int(target[i+1])]+=sources[src]*p[i+2]*scale[int(target[i+3])];
+     }
+     // Slew routing changes without changing the original fixed routes.
+     constexpr float ranges[]={1,8,1,3,7,1};
+     for(int j=0;j<6;j++)v.delta[j]+=(sum[j]*ranges[j]-v.delta[j])*(dt*500);
+     float width=std::clamp(p[chorusDepth]+v.delta[4],0.f,7.f);
+     float balance=std::clamp(p[pan]+v.delta[5],-1.f,1.f);
      auto route=[&](int j,float lo,float hi){
        float velocity=(v.vel-.5f)*(j==0?p[24]:j==2?p[25]:0.f);
-       return std::clamp(velocity+p[8+j]+v.env*p[12+j]+mod*p[16+j],lo,hi);
+       return std::clamp(velocity+p[8+j]+v.env*p[12+j]+mod*p[16+j]+v.delta[j],lo,hi);
      };
      float depth=route(0,0,1),mix=route(2,0,1);
      v.trem=std::fmod(v.trem+tau*route(1,.1,16)*dt,tau);
@@ -154,8 +213,8 @@ struct Engine {
      v.body*=1-dt*((v.stage==3?15.f:.32f)+(.00045+.00084*round*upper)*v.freq);
      float gain=1-depth*.5*(1-std::cos(v.trem));
      for(int ch=0;ch<2;ch++){
-       float delay=sr*(.014+.0026*std::sin(v.chor+ch*1.8));
-       y[ch]+=std::max(.05f,1+p[28]*p[27]*(v.vel-.5f))*gain*((1-mix)*x+mix*v.tap(delay));
+       float delay=sr*(.014+(.0026+.001*double(width-2.6f))*std::sin(v.chor+ch*1.8));
+       y[ch]+=std::sqrt(1+(ch?balance:-balance))*std::max(.05f,1+p[28]*p[27]*(v.vel-.5f))*gain*((1-mix)*x+mix*v.tap(delay));
      }
      v.line[v.w]=x;v.w=(v.w+1)%v.line.size();
      v.valid=std::min(v.valid+1,int(v.line.size()));
