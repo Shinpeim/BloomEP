@@ -34,7 +34,14 @@ jobs:
           components="$HOME/Library/Audio/Plug-Ins/Components"
           mkdir -p "$components"
           ditto "build/BloomEP_artefacts/Release/AU/Bloom EP.component" "$components/Bloom EP.component"
+          codesign --force --sign - "$components/Bloom EP.component"
           killall -u "$USER" AudioComponentRegistrar || true
+          for attempt in {1..15}; do
+            if auval -a | grep -E 'aumu[[:space:]]+Blep[[:space:]]+Blab'; then
+              break
+            fi
+            sleep 2
+          done
           auval -v aumu Blep Blab
       - name: Build VST3
         run: make vst3
