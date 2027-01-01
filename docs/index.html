@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bloom EP</title>
+<style>
+  body { max-width: 44rem; margin: 2rem auto; padding: 0 1rem; font: 1rem/1.7 system-ui, sans-serif; }
+  code { overflow-wrap: anywhere; }
+  summary { cursor: pointer; }
+</style>
+<main>
+  <h1>Bloom EP</h1>
+  <p>一般的なエレピでは、モジュレーションは鳴っている音全体にかかります。Bloom EP では、打鍵ごとに独立してかけられます。</p>
+  <p>たとえば、先に弾いた和音を左右に揺らしながら、あとから弾いた音だけを中央から鳴らせます。</p>
+
+  <h2>ダウンロード</h2>
+  <p>macOS 12以降（Apple Silicon / Intel）対応。AUとVST3を同梱しています。Apple未公証です。</p>
+  <ul>
+    <li><a href="https://github.com/Shinpeim/BloomEP/releases/latest/download/BloomEP-macOS.zip">BloomEP-macOS.zip（最新版）</a></li>
+    <li><a href="https://github.com/Shinpeim/BloomEP/releases/latest/download/BloomEP-macOS.zip.sha256">SHA-256チェックサム</a></li>
+    <li><a href="https://github.com/Shinpeim/BloomEP/releases">リリース一覧</a></li>
+  </ul>
+
+  <h2>インストール</h2>
+  <ol>
+    <li>DAWを終了し、ZIPを展開します。</li>
+    <li>Finderで Shift + Command + G を押し、下記のコピー先を開きます。フォルダがなければ作成してください。</li>
+    <li>必要なファイルをコピーします。Logic ProではAUだけで使えます。
+      <ul>
+        <li>AU — <code>Bloom EP.component</code><br><code>~/Library/Audio/Plug-Ins/Components/</code></li>
+        <li>VST3 — <code>Bloom EP.vst3</code><br><code>~/Library/Audio/Plug-Ins/VST3/</code></li>
+      </ul>
+    </li>
+    <li>DAWを起動します。</li>
+  </ol>
+  <p>Logic Proでは、ソフトウェア音源トラックで AU Instruments → NekotgataSounds → Bloom EP → Stereo を選びます。見つからない場合はプラグインマネージャで再スキャンしてください。</p>
+  <details>
+    <summary>開発元を確認できないという警告が出たら</summary>
+    <p>配布版はアドホック署名のみで、Appleの公証を受けていません。入手元とファイルを確認し、信頼できる場合に限り、システム設定の「プライバシーとセキュリティ」で該当プラグインの許可ボタンが表示されていれば許可します。macOS 12ではシステム環境設定の「セキュリティとプライバシー」内の「一般」を確認してください。DAWを再起動して再スキャンします。環境によっては読み込めない場合があります。</p>
+  </details>
+</main>
+</html>
