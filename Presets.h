@@ -1,5 +1,6 @@
 #pragma once
 #include "Engine.h"
+#include <string_view>
 
 namespace bloom {
 inline Patch pluginDefaults(){
@@ -20,6 +21,15 @@ inline Preset rhodes(const char* name,float tine,float bark,float pickup,float s
  p[0]=tine; p[21]=bark; p[22]=pickup; p[23]=damper;
  p[30]=soft; p[31]=damping; p[32]=round;
  p[1]=drive; p[2]=treble; p[28]=mix; p[29]=speaker; p[20]=outputDb;
+ return {name,p};
+}
+
+inline Preset tremolo(const char* name,float tine,float bark,float pickup,
+                      float soft,float damping,float round,float outputDb){
+ auto p=pluginDefaults();
+ p[0]=tine; p[21]=bark; p[22]=pickup;
+ p[30]=soft; p[31]=damping; p[32]=round; p[20]=outputDb;
+ p[8]=.4f; p[9]=3.8f; p[tremPhase]=0; p[tremSync]=1;
  return {name,p};
 }
 
@@ -55,6 +65,10 @@ inline auto factoryPresets(){
    rhodes("Pillow", 0, 0, 0, 1, 1, 1, 1, 1300, 1, 1, 0, 2.19f),
    rhodes("Ice Bell", 1, 0, 0, 0, 0, 0, 1, 10000, 0, 0, 0, -0.04f),
    rhodes("Reverse Pickup", .8f, .2f, -1, .5f, .4f, 1, 1, 9000, 0, 0, .28f, -1.51f),
+   // Name, Tine, Bark, Pickup, Softness, Damping, Round, Output dB
+   tremolo("Trem Bell", .95f, .82f, .35f, .14f, .12f, .23f, -5.3f),
+   tremolo("Trem Classic", .62f, .66f, .28f, .52f, .45f, .70f, -5.f),
+   tremolo("Trem Warm", .25f, .32f, .18f, .92f, .88f, 1, -4.7f),
  };
  auto& velvet=bank[2].patch;
  velvet[3]=.65f; velvet[5]=1; velvet[6]=.6f;
@@ -102,5 +116,59 @@ inline auto factoryPresets(){
  reverse[matrix+8]=4; reverse[matrix+9]=4;
  reverse[matrix+10]=.014f; reverse[matrix+11]=1;
  return bank;
+}
+
+inline int presetIndex(const decltype(factoryPresets())& bank,std::string_view name){
+ if(name=="Original Dry")name="Original";
+ for(size_t i=0;i<bank.size();++i)if(name==bank[i].name)return int(i);
+ return -1;
+}
+
+// State is AudioProcessorValueTreeState in the plugin. Keep host gestures,
+// snapshot metadata and migration in the same path for offline tests.
+using Bank=decltype(factoryPresets());
+template<class State,class Selection>
+void applyPreset(State& state,Selection& selected,const Bank& bank,int index){
+ if(index<0||index>=int(bank.size()))return;
+ for(int i=0;i<count;++i){
+   auto* param=state.getParameter(params[i].id);
+   const float value=param->convertTo0to1(bank[index].patch[i]);
+   if(param->getValue()==value)continue;
+   param->beginChangeGesture();
+   param->setValueNotifyingHost(value);
+   param->endChangeGesture();
+ }
+ selected.store(index);
+}
+
+template<class State,class Selection>
+auto savePresetState(State& state,const Selection& selected,const Bank& bank){
+ auto tree=state.copyState();
+ const int index=selected.load();
+ if(index>=0)tree.setProperty("factoryPreset",bank[index].name,nullptr);
+ tree.setProperty("ampSection",1,nullptr);
+ return tree;
+}
+
+template<class State,class Selection,class Tree>
+void restorePresetState(State& state,Selection& selected,const Bank& bank,Tree tree){
+ const auto name=tree.getProperty("factoryPreset").toString().toStdString();
+ const bool legacy=!tree.hasProperty("ampSection");
+ for(auto key:{"factoryPreset","ampSection","irData","irTitle"})
+   tree.removeProperty(key,nullptr);
+ auto supply=[&](int i,float value,bool overwrite){
+   auto child=tree.getChildWithProperty("id",params[i].id);
+   if(!child.isValid()){
+     child=Tree("PARAM");
+     child.setProperty("id",params[i].id,nullptr);
+     child.setProperty("value",value,nullptr);
+     tree.appendChild(child,nullptr);
+   }else if(overwrite)child.setProperty("value",value,nullptr);
+ };
+ // Early builds bypassed the amp even when the saved Mix was nonzero.
+ if(legacy)supply(28,0,true);
+ for(int i:{tremPhase,tremSync})supply(i,params[i].init,false);
+ state.replaceState(tree);
+ selected.store(presetIndex(bank,name));
 }
 }
