@@ -45,10 +45,17 @@ int main(){
    if(velvet){
     assert(p[3]==.85f&&p[5]==1&&p[6]==.6f);
     assert(p[11]==.38f&&p[bloom::chorusDepth]==3.4f);
-    assert(p[bloom::matrix+1]==2&&p[bloom::matrix+2]==.40f&&p[bloom::matrix+3]==0);
+    assert(p[bloom::matrix]==1&&p[bloom::matrix+1]==2&&p[bloom::matrix+2]==.40f&&p[bloom::matrix+3]==0);
    }
-   for(int i=bloom::matrix;i<bloom::matrixEnd;i+=4)
-    assert(p[i]==(velvet&&i==bloom::matrix?1:0));
+   int used=velvet?1:0;
+   if(std::string_view(preset.name)=="Crystal"){
+    assert(p[3]==1.2f&&p[5]==1&&p[6]==.5f);
+    assert(p[9]==6.4f&&p[bloom::tremPhase]==90);
+    const float routes[]={1,0,.46f,0, 1,1,-.6f,0, 6,5,.95f,0};
+    assert(std::equal(std::begin(routes),std::end(routes),p.begin()+bloom::matrix));
+    used=3;
+   }
+   for(int i=bloom::matrix+4*used;i<bloom::matrixEnd;i+=4)assert(p[i]==0);
   }
   bloom::Engine e;
   const auto rich=std::find_if(presets.begin(),presets.end(),[](const auto& p){
