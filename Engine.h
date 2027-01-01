@@ -11,6 +11,8 @@ constexpr double tau=6.283185307179586;
 enum Choice { continuous, phaseMode, source, destination, via };
 enum Index { mode1=33, mode2, speed2, attack2, decay2, sustain2, release2, chorusDepth, pan, matrix };
 constexpr int slots=6;
+constexpr int matrixEnd=matrix+4*slots;
+constexpr int tremPhase=matrixEnd;
 struct Param { const char* id; const char* name; float lo,hi,init; Choice type=continuous; };
 constexpr Param params[]={
  {"bell","Tine",0,1,.56},{"drive","Amp Drive",1,9,3},{"cab","Amp Treble Hz",1300,10000,5200},
@@ -49,11 +51,12 @@ constexpr Param params[]={
  {"amt5","5 Amount",-1,1,0},{"via5","5 Scale by",0,2,0,via},
  {"src6","6 Source",0,7,0,source},{"dst6","6 Destination",0,5,0,destination},
  {"amt6","6 Amount",-1,1,0},{"via6","6 Scale by",0,2,0,via},
+ {"tremPhase","Trem Phase (deg)",0,180,0},
 };
 constexpr int count=sizeof(params)/sizeof(Param);
 using Patch=std::array<float,count>;
 inline Patch initial(){Patch p{};for(int i=0;i<count;++i)p[i]=params[i].init;return p;}
-static_assert(count==matrix+4*slots);
+static_assert(count==tremPhase+1);
 struct Voice {
  double offset[2]{};
  float randomValue=0,env2=0,releaseLevel2=0;
@@ -145,6 +148,7 @@ struct Engine {
    float dt=1/sr;
    for(int i=0;i<count;++i)p[i]+=(target[i]-p[i])*(dt*160);
    double phase1=lfo,phase2=lfo2;
+   const double halfPhase=p[tremPhase]*tau/720.0;
    lfo2=std::fmod(lfo2+tau*p[speed2]*dt,tau);
    lfo=std::fmod(lfo+tau*p[7]*dt,tau);
    std::array<float,2> y{};
@@ -167,7 +171,7 @@ struct Engine {
                       v.vel,std::clamp((v.key-60)/36.f,-1.f,1.f),v.randomValue};
      float scale[]={1,v.env,v.env2};
      float sum[6]{};
-     for(int i=matrix;i<count;i+=4){
+     for(int i=matrix;i<matrixEnd;i+=4){
        int src=int(target[i]);
        if(src)sum[int(target[i+1])]+=sources[src]*p[i+2]*scale[int(target[i+3])];
      }
@@ -210,10 +214,12 @@ struct Engine {
      v.metal*=1-(5.5+.005*v.freq+15.f*p[31])*dt;
      v.bell*=1-3.1*dt;
      v.body*=1-dt*((v.stage==3?15.f:.32f)+(.00045+.00084*round*upper)*v.freq);
-     float gain=1-depth*.5*(1-std::cos(v.trem));
+     // Centre the phase spread around the original note-local oscillator.
+     const float leftGain=1-depth*.5*(1-std::cos(v.trem-halfPhase));
+     const float rightGain=halfPhase==0 ? leftGain : 1-depth*.5*(1-std::cos(v.trem+halfPhase));
      for(int ch=0;ch<2;ch++){
        float delay=sr*(.014+(.0026+.001*double(width-2.6f))*std::sin(v.chor+ch*1.8));
-       y[ch]+=std::sqrt(1+(ch?balance:-balance))*gain*((1-mix)*x+mix*v.tap(delay));
+       y[ch]+=std::sqrt(1+(ch?balance:-balance))*(ch?rightGain:leftGain)*((1-mix)*x+mix*v.tap(delay));
      }
      v.line[v.w]=x;v.w=(v.w+1)%v.line.size();
      v.valid=std::min(v.valid+1,int(v.line.size()));

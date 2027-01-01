@@ -2,6 +2,26 @@
 #include <cassert>
 using namespace bloom;
 int main(){
+ // Stereo tremolo changes modulation phase, never audio polarity.
+ for(int degrees:{0,90,180}){
+   Engine dry,wet;
+   wet.target[8]=.65f;
+   wet.target[tremPhase]=degrees;
+   for(auto* e:{&dry,&wet}){
+     e->target[28]=0;
+     e->prepare(48000);
+     e->on(60,.8f);
+   }
+   for(int i=0;i<24000;++i){
+     const auto x=dry.tick(),y=wet.tick();
+     if(degrees==0)assert(y[0]==y[1]);
+     if(degrees==180)assert(std::abs(y[0]+y[1]-1.35*x[0])<1e-6);
+     for(int ch=0;ch<2;++ch){
+       const double phase=wet.voices[0].trem+(ch?1:-1)*degrees*tau/720;
+       assert(std::abs(y[ch]-x[ch]*(.675+.325*std::cos(phase)))<1e-6);
+     }
+   }
+ }
  // Legacy fixed-route values must not change the DI signal.
  {
    Engine a,b;
