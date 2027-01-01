@@ -2,6 +2,17 @@
 
 Rhodes系エレピの各音に独立した揺れを付けられる、AU / VST3 音源の試作です。先に伸ばした和音を揺らしながら、新しく弾いた音は中央からまっすぐ立ち上げられます。
 
+## Macにインストールする
+
+[最新版のBloomEP-macOS.zip](https://github.com/Shinpeim/BloomEP/releases/latest/download/BloomEP-macOS.zip) を展開し、DAWを終了して必要な形式をコピーしてください。macOS 12以降のApple Silicon / Intel対応です。
+
+| 形式 | ファイル | コピー先（Finderで ⇧⌘G） |
+| --- | --- | --- |
+| AU（Logic Pro） | `Bloom EP.component` | `~/Library/Audio/Plug-Ins/Components/` |
+| VST3 | `Bloom EP.vst3` | `~/Library/Audio/Plug-Ins/VST3/` |
+
+アドホック署名のみでApple未公証のため、読み込み時に警告が出る場合があります。許可手順と再スキャン方法は同梱の[README.txt](packaging/README.txt)を参照してください。
+
 ## 開発コマンド
 
 | コマンド | 動作 |
@@ -72,3 +83,7 @@ c++ -std=c++17 -O2 demo.cpp -o demo
 ## ライセンス
 
 Bloom EP のコードは [MIT License](LICENSE) です。ビルド時に取得する [JUCE](https://github.com/juce-framework/JUCE/tree/8.0.6) には独自のライセンスが適用されます。バイナリ配布時には依存ライブラリの条件も確認してください。
+
+## 自動配布
+
+mainへのpushでDSPテスト、Universalビルド、auval、ZIP展開後の署名と両アーキテクチャの検査が成功すると、main先頭のZIPとSHA-256チェックサムをGitHub Releasesに公開します。自動タグは `main-<コミットSHA>` です。節目のバージョンタグは別途決めます。PRでは公開せず検査まで行います。
