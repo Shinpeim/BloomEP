@@ -195,6 +195,22 @@ class Panel final : public juce::AudioProcessorEditor, private juce::Timer {
    l->setJustificationType(juce::Justification::centredLeft);
    add(*l,x,y,w,24);
  }
+ static void configureEnvelopeTime(juce::Slider& s){
+   // Replace the attachment's linear conversion callbacks only on the editor slider.
+   juce::NormalisableRange<double> range{s.getMinimum(),s.getMaximum(),s.getInterval()};
+   range.setSkewForCentre(s.getMaximum()*0.075);
+   s.setNormalisableRange(range);
+   s.setTextBoxStyle(juce::Slider::TextBoxRight,false,68,23);
+   s.textFromValueFunction=[](double seconds){
+     const int ms=juce::roundToInt(seconds*1000);
+     return ms<1000?juce::String(ms)+" ms":juce::String(ms/1000.0,3)+" s";
+   };
+   s.valueFromTextFunction=[](const juce::String& text){
+     const auto t=text.trim();
+     return t.endsWithIgnoreCase("ms")?t.getDoubleValue()/1000:t.getDoubleValue();
+   };
+   s.updateText();
+ }
  void control(int i,int x,int y,int w){
    auto q=bloom::params[i];
    if(q.type!=bloom::continuous){
@@ -209,6 +225,8 @@ class Panel final : public juce::AudioProcessorEditor, private juce::Timer {
      s->setColour(juce::Slider::thumbColourId,juce::Colour(0xff83e0c6));
      add(*s,x,y,w,26);
      sliderLinks.add(new State::SliderAttachment(state,q.id,*s));
+     if(i==3||i==4||i==6||i==bloom::attack2||i==bloom::decay2||i==bloom::release2)
+       configureEnvelopeTime(*s);
      if(i==28||i==29){
        s->textFromValueFunction=[](double v){return juce::String(v*100,1)+"%";};
        s->valueFromTextFunction=[](const juce::String& t){return t.getDoubleValue()/100;};
@@ -254,7 +272,7 @@ public:
    page.setBounds(765,12,115,28);
    page.onClick=[this]{editingTone=!editingTone;showPage();};
    label("Output dB",455,14,85);control(20,540,13,200);
-   const char* stages[]={"Attack (s)","Decay (s)","Sustain","Release (s)"};
+   const char* stages[]={"Attack","Decay","Sustain","Release"};
    for(int j=0;j<4;++j)label(stages[j],102+j*196,55,190);
    for(int n=0;n<2;++n){
      int y=82+n*34;
