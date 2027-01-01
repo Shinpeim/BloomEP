@@ -12,30 +12,33 @@ class Piano final : public juce::AudioProcessor {
      {"Trem Depth","Trem Rate","Chorus Mix","Chorus Rate","Chorus Depth","Pan"},
      {"None","ENV 1","ENV 2"}
    };
-   for(const auto& q:bloom::params){
+   const auto defaults=bloom::pluginDefaults();
+   for(int i=0;i<bloom::count;++i){
+     const auto& q=bloom::params[i];
      if(q.type!=bloom::continuous){
        l.add(std::make_unique<juce::AudioParameterChoice>(
-         juce::ParameterID{q.id,1},q.name,choices[q.type],int(q.init)));
+         juce::ParameterID{q.id,1},q.name,choices[q.type],int(defaults[i])));
        continue;
      }
      const bool phase=&q==&bloom::params[bloom::tremPhase];
-     const float defaultValue=(&q==&bloom::params[28])?0.f:q.init; // Start in DI.
      l.add(std::make_unique<juce::AudioParameterFloat>(
        juce::ParameterID{q.id,phase?2:1},q.name,
-       juce::NormalisableRange<float>{q.lo,q.hi,phase?1.f:.001f},defaultValue));
+       juce::NormalisableRange<float>{q.lo,q.hi,phase?1.f:.001f},defaults[i]));
    }
    return l;
  }
  friend class Panel;
  const decltype(bloom::factoryPresets()) bank=bloom::factoryPresets();
  std::atomic<int> selectedPreset{-1};
- bool matchesPreset(int index)const{
+ bool matchesPreset(int index){
+   const juce::ScopedLock lock(irLock);
+   if(stored.getSize())return false;
    for(int i=0;i<bloom::count;++i)
-     if(bank[index].controls(i)&&std::abs(values[i]->load()-bank[index].patch[i])>.00051f)
+     if(std::abs(values[i]->load()-bank[index].patch[i])>.00051f)
        return false;
    return true;
  }
- juce::String presetTitle()const{
+ juce::String presetTitle(){
    const int index=selectedPreset.load();
    if(index>=0)return juce::String(bank[index].name)+(matchesPreset(index)?"":" *");
    // Older sessions do not store a preset name.
@@ -134,7 +137,8 @@ public:
        if(encoded.isNotEmpty()&&!bytes.fromBase64Encoding(encoded))return;
        if(!install(std::move(bytes),xml->getStringAttribute("irTitle")))return;
        xml->removeAttribute("irData");xml->removeAttribute("irTitle");
-       const auto name=xml->getStringAttribute("factoryPreset");
+       auto name=xml->getStringAttribute("factoryPreset");
+       if(name=="Original Dry")name="Original"; // Keep the saved parameter values.
        xml->removeAttribute("factoryPreset");
        int index=-1;
        for(size_t i=0;i<bank.size();++i)
@@ -230,9 +234,10 @@ public:
    presets.onChange=[this]{
      const int index=presets.getSelectedItemIndex();
      if(index<0)return;
+     // Only an explicit selection replaces a session's custom IR.
+     if(!processorRef.install({},{}))return;
      const auto& patch=processorRef.bank[index].patch;
      for(int i=0;i<bloom::count;++i){
-       if(!processorRef.bank[index].controls(i))continue;
        auto* param=state.getParameter(bloom::params[i].id);
        const float value=param->convertTo0to1(patch[i]);
        if(param->getValue()==value)continue;
