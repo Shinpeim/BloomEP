@@ -29,13 +29,9 @@ class Piano final : public juce::AudioProcessor {
  friend class Panel;
  const decltype(bloom::factoryPresets()) bank=bloom::factoryPresets();
  std::atomic<int> selectedPreset{-1};
- static bool presetControls(int i){
-   // Output and amp/cab settings are independent of presets.
-   return i!=20&&i!=1&&i!=2&&i!=27&&i!=28&&i!=29;
- }
  bool matchesPreset(int index)const{
    for(int i=0;i<bloom::count;++i)
-     if(presetControls(i)&&std::abs(values[i]->load()-bank[index].patch[i])>.00051f)
+     if(bank[index].controls(i)&&std::abs(values[i]->load()-bank[index].patch[i])>.00051f)
        return false;
    return true;
  }
@@ -236,7 +232,7 @@ public:
      if(index<0)return;
      const auto& patch=processorRef.bank[index].patch;
      for(int i=0;i<bloom::count;++i){
-       if(!Piano::presetControls(i))continue;
+       if(!processorRef.bank[index].controls(i))continue;
        auto* param=state.getParameter(bloom::params[i].id);
        const float value=param->convertTo0to1(patch[i]);
        if(param->getValue()==value)continue;
