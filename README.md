@@ -13,7 +13,7 @@ Rhodes系エレピの各音に独立した揺れを付けられる、AU / VST3 �
 
 ## v0.7 のモジュレーション
 
-6スロットで Source、Destination、Amount、Scale by を選択します。固定ルートに加算するため、初期状態では全スロットが Off です。ENV 1 は Motion ADSR、LFO 1 は Mod LFO。ENV 2 と LFO 2 は独立して設定できます。
+6スロットで Source、Destination、Amount、Scale by を選択します。固定ルートは無効です。初期状態は全スロット Off、Trem Depth と Chorus Mix は 0 です。ENV 1 は Motion ADSR、LFO 1 は Mod LFO。ENV 2 と LFO 2 は独立して設定できます。
 
 - Source は ENV 1/2、LFO 1/2、Velocity、Key Tracking（MIDI 60中心、上下36半音で最大）、Random per Voice。
 - Destination は Trem Depth、Trem Rate、Chorus Mix、Chorus Rate、Chorus Depth、Pan。Amount ±1でそれぞれ ±1、±8 Hz、±1、±3 Hz、±7 ms、±1。Scale by に ENV を選ぶと、変調の深さが各音のエンベロープに従います。
@@ -38,22 +38,16 @@ Logicを終了し、表示された Bloom EP.component を Finder の「移動 �
 auval -v aumu Blep Blab
 ```
 
-Logic のソフトウェア音源トラックで AU Instruments → Bloom Lab → Bloom EP → Stereo を選びます。VST3 が必要ならターゲットを BloomEP_VST3 に変更します。ビルド済みバイナリは含みません。Macでのビルド、auval、Logicでの保存復元は未検証です。
+Logic のソフトウェア音源トラックで AU Instruments → NekotgataSounds → Bloom EP → Stereo を選びます。VST3 が必要ならターゲットを BloomEP_VST3 に変更します。ビルド済みバイナリは含みません。Macでのビルド、auval、Logicでの保存復元は未検証です。
 
 ## 発音とエフェクト
 
-32音のモード合成 → 各音のステレオコーラスとトレモロ → 各音の入力ゲイン → 合算 → 非対称ソフトクリップ → ハイパスとトレブル調整 → キャビネットIR。Mark I風の音を狙った独自の近似です。特定のアンプや鍵盤の実測モデルではありません。旧版と同じプラグインIDを使うので、比較する場合は旧版を別途保管してください。旧曲の音色は変わります。Tine Beating の発音処理とパラメータを削除し、Round Voicing の初期値は0.88です。旧版のオートメーションの互換性は未検証です。
+32音のモード合成 → 各音のコーラス、トレモロ、パン → 合算 → Output。アンプとIRは一時的にバイパスしています。旧固定ルートやアンプ関連のホストパラメータは互換性のためIDと順序を保持していますが、音には反映しません。既存プロジェクトでは音が変わります。
 
-- 最初は Amp Mix を0にして、Tine（金属的な余韻）、Bark（強打時の奇数倍音）、Pickup offset（第2倍音の符号と量）、Damper（離鍵時の短い振動）を調整します。完全な素音にするには下記の揺れも切ります。
-- Amp Mix を1に戻し、Cab IR Mix を0と1で比較してください。Velocity to Drive は各音のアンプへの入力を打鍵に応じて調整します。アンプ自体は全音共通です。強い歪みには折り返しが生じ得ます。
-- Motion ADSRは音ごとに発音時から動き、CC64が上がるまでリリースを保留します。音量のリリースは独立で短めです。Mod LFO は共有の正弦波です。ENV と LFO の各量は基準値に加算します。速度はHz、深さは0〜1です。
-- Velocity to Trem / Chorus / Attack には (ベロシティ÷127 − 0.6) を掛けて加算します。初期設定では強打ほど揺れが浅く、立ち上がりが遅くなります。揺れを切るには Trem Depth、Chorus Mix、ENV・LFO・Velocity から深さとMixへの量をすべて0にします。
-
-## IR
-
-Load WAV IR からモノまたはステレオのWAVを選択します。8〜192 kHz、250 ms以下、1 MiB以下。ステレオは左右独立処理です。長すぎるIRは拒否します。先頭の無音は維持し、レベルは自動正規化しないので、最初は音量を下げてください。読み込み時に畳み込みの履歴をリセットするため、無音時に切り替えてください。読み込んだWAV自体をプラグイン状態に埋め込む設計です。第三者のIRを含むプロジェクトの共有時は利用条件をご確認ください。
-
-Internal は合成したスピーカー応答に戻します。Studio12-synthetic.wav は同じ式で生成した48 kHzの動作確認用IRです。48 kHzの空のプロジェクトで読み込み、内蔵時と比較できます。Logicを再起動してプロジェクトを開き、IR名の復元も確認してください。
+- まず1行目で ENV 1 → Trem Depth、Amount +0.8、Scale by None を設定します。ENV 1 の Attack を長くすると打鍵後に徐々にトレモロが深くなります。
+- LFO 2 → Pan、Amount +0.9、Scale by ENV 1 なら、各音のENV 1で左右の揺れの深さを制御できます。Source を Off にするとその行を無効化できます。
+- BASE VALUES は変調前の値です。Trem Rate の変化を聴くには Trem Depth、Chorus Rate や Depth の変化を聴くには Chorus Mix を上げます。
+- Tone で発音モデルを調整できます。ENV は変調専用で、音量の減衰は独立しています。CC64を踏んでいる間は離鍵してもENVのリリースを保留します。
 
 ## 基準音源（demo.cpp）
 

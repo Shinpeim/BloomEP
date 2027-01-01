@@ -18,7 +18,7 @@ constexpr Param params[]={
  {"s","Motion Sustain",0,1,.75},{"r","Motion Release s",.01,2,.19},
  {"hz","Mod LFO Hz",.03,5,.24},
  {"t","Trem Depth",0,1,0},{"th","Trem Rate Hz",.2,12,3.8},
- {"c","Chorus Mix",0,1,.06},{"ch","Chorus Rate Hz",.05,3,.52},
+ {"c","Chorus Mix",0,1,0},{"ch","Chorus Rate Hz",.05,3,.52},
  {"et","ENV to Trem Depth",-1,1,.65},{"er","ENV to Trem Hz",-8,8,1.5},
  {"ec","ENV to Chorus Mix",-1,1,.48},{"ecr","ENV to Chorus Hz",-2,2,0},
  {"lt","LFO to Trem Depth",-1,1,0},{"lr","LFO to Trem Hz",-6,6,1.2},
@@ -151,7 +151,7 @@ struct Engine {
    for(auto& v:voices){
      if(v.key<0)continue;
      switch(v.stage){
-       case 0: v.env+=dt/std::max(.002f,p[3]+(v.vel-.5f)*p[26]);if(v.env>=1){v.env=1;v.stage=1;}break;
+       case 0: v.env+=dt/p[3];if(v.env>=1){v.env=1;v.stage=1;}break;
        case 1: v.env-=dt*(1-p[5])/p[4];if(v.env<=p[5])v.stage=2;break;
        case 2: v.env=p[5];break;
        case 3: v.env=std::max(0.f,v.env-dt*v.startRelease/p[6]);break;
@@ -171,14 +171,13 @@ struct Engine {
        int src=int(target[i]);
        if(src)sum[int(target[i+1])]+=sources[src]*p[i+2]*scale[int(target[i+3])];
      }
-     // Slew routing changes without changing the original fixed routes.
+     // Slew routing changes.
      constexpr float ranges[]={1,8,1,3,7,1};
      for(int j=0;j<6;j++)v.delta[j]+=(sum[j]*ranges[j]-v.delta[j])*(dt*500);
      float width=std::clamp(p[chorusDepth]+v.delta[4],0.f,7.f);
      float balance=std::clamp(p[pan]+v.delta[5],-1.f,1.f);
      auto route=[&](int j,float lo,float hi){
-       float velocity=(v.vel-.5f)*(j==0?p[24]:j==2?p[25]:0.f);
-       return std::clamp(velocity+p[8+j]+v.env*p[12+j]+mod*p[16+j]+v.delta[j],lo,hi);
+       return std::clamp(p[8+j]+v.delta[j],lo,hi);
      };
      float depth=route(0,0,1),mix=route(2,0,1);
      v.trem=std::fmod(v.trem+tau*route(1,.1,16)*dt,tau);
@@ -214,11 +213,15 @@ struct Engine {
      float gain=1-depth*.5*(1-std::cos(v.trem));
      for(int ch=0;ch<2;ch++){
        float delay=sr*(.014+(.0026+.001*double(width-2.6f))*std::sin(v.chor+ch*1.8));
-       y[ch]+=std::sqrt(1+(ch?balance:-balance))*std::max(.05f,1+p[28]*p[27]*(v.vel-.5f))*gain*((1-mix)*x+mix*v.tap(delay));
+       y[ch]+=std::sqrt(1+(ch?balance:-balance))*gain*((1-mix)*x+mix*v.tap(delay));
      }
      v.line[v.w]=x;v.w=(v.w+1)%v.line.size();
      v.valid=std::min(v.valid+1,int(v.line.size()));
      if(v.body<.00002)v.key=-1;
+   }
+   if(p[28]==0){
+     float level=std::pow(10.f,p[20]/20);
+     return {level*y[0],level*y[1]};
    }
    // Shared stereo amp after polyphonic effects.
    float cutoff=1-std::exp(-tau*p[2]*dt),level=std::pow(10.f,p[20]/20);
