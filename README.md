@@ -32,6 +32,8 @@ MacでのビルドにはXcode Command Line Tools、Git、CMakeが必要です。
 
 Bloom EPの[MIT License](LICENSE)は、Bloom EP独自のソースコードに適用されます。この許諾だけでプラグインのバイナリ全体をMITで配布できるわけではありません。
 
+自作コードの複製物またはその重要な部分を再配布する際は、LICENSEにある著作権表示と許諾文を含めてください。
+
 - **AU・VST3共通** — 配布には、組み込んだ[JUCE](https://github.com/juce-framework/JUCE)のライセンス条件も適用されます。
 - **VST3のみ** — 使用したVST3 SDKのバージョンに応じた配布条件も確認する必要があります。
 
@@ -66,6 +68,8 @@ Building on a Mac requires Xcode Command Line Tools, Git, and CMake. The first b
 ### License
 
 Bloom EP’s [MIT License](LICENSE) covers its original source code. That license alone does not authorize distribution of the entire plug-in binary under MIT.
+
+When redistributing copies or substantial portions of Bloom EP’s original code, include the copyright and permission notices from LICENSE.
 
 - **AU and VST3** — Distribution is also subject to the license terms of the [JUCE](https://github.com/juce-framework/JUCE) version included in the build.
 - **VST3 only** — Distributors must also check the terms for the specific VST3 SDK version used.
