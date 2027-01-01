@@ -92,7 +92,7 @@ jobs:
           gh release create "$GITHUB_REF_NAME" BloomEP-macOS.zip BloomEP-macOS.zip.sha256 \
             --verify-tag --latest --title "Bloom EP · macOS · $GITHUB_REF_NAME" \
             --generate-notes \
-            --notes "macOS 12以降（Apple Silicon / Intel）。BloomEP-macOS.zipを展開し、README.txtに従ってAU・VST3を手動でコピーしてください。Apple未公証です。"
+            --notes "macOS 12以降（Apple Silicon / Intel）。BloomEP-macOS.zipを展開し、README.txtに従ってAU・VST3を手動でコピーしてください。Apple未公証です。AU・VST3はGNU AGPL v3で配布します。対応ソース、ビルド手順（DISTRIBUTION.txt）、ライセンス全文をZIPに同梱しています。"
 
 concurrency:
   group: ci-${{ github.ref }}

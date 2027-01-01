@@ -72,3 +72,10 @@ Uninstalling
 
 Quit your DAW and move the files you copied to the Trash.
 Releases: https://github.com/Shinpeim/BloomEP/releases
+
+ライセンスと対応ソース / License and corresponding source
+AU・VST3はGNU AGPL v3、独自ソースはMITです。対応ソースを同梱しています。
+ビルド手順はDISTRIBUTION.txt、ライセンス全文はLicenses/をご覧ください。
+The AU and VST3 plug-ins are distributed under GNU AGPL v3. Original
+Bloom EP source remains MIT-licensed. Corresponding source is included.
+See DISTRIBUTION.txt for build instructions and Licenses/ for terms.
