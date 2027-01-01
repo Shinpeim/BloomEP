@@ -11,14 +11,16 @@ class Piano final : public juce::AudioProcessor {
      {"Trem Depth","Trem Rate","Chorus Mix","Chorus Rate","Chorus Depth","Pan"},
      {"None","ENV 1","ENV 2"}
    };
-   for(auto q:bloom::params){
+   for(const auto& q:bloom::params){
      if(q.type!=bloom::continuous){
        l.add(std::make_unique<juce::AudioParameterChoice>(
          juce::ParameterID{q.id,1},q.name,choices[q.type],int(q.init)));
        continue;
      }
+     const bool phase=&q==&bloom::params[bloom::tremPhase];
      l.add(std::make_unique<juce::AudioParameterFloat>(
-       juce::ParameterID{q.id,1},q.name,juce::NormalisableRange<float>{q.lo,q.hi,.001f},q.init));
+       juce::ParameterID{q.id,phase?2:1},q.name,
+       juce::NormalisableRange<float>{q.lo,q.hi,phase?1.f:.001f},q.init));
    }
    return l;
  }
@@ -112,7 +114,11 @@ public:
        if(encoded.isNotEmpty()&&!bytes.fromBase64Encoding(encoded))return;
        if(!install(std::move(bytes),xml->getStringAttribute("irTitle")))return;
        xml->removeAttribute("irData");xml->removeAttribute("irTitle");
-       state.replaceState(juce::ValueTree::fromXml(*xml));
+       auto tree=juce::ValueTree::fromXml(*xml);
+       const auto id=bloom::params[bloom::tremPhase].id;
+       if(!tree.getChildWithProperty("id",id).isValid())
+         tree.appendChild(juce::ValueTree("PARAM",{{"id",id},{"value",0.f}}),nullptr);
+       state.replaceState(tree);
      }
  }
 };
@@ -191,6 +197,8 @@ public:
    }
    label("Try   LFO 2   >   Pan      Amount +0.90      Scale by ENV 1     /     Hold a chord to hear the stereo movement grow.",20,446,860);
    label("BASE VALUES",20,481,180,true);
+   label(bloom::params[bloom::tremPhase].name,598,481,134);
+   control(bloom::tremPhase,732,481,148);
    int base[]={8,9,bloom::pan,10,11,bloom::chorusDepth};
    for(int j=0;j<6;++j){
      int x=18+290*(j%3),y=515+38*(j/3);
