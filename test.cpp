@@ -1,6 +1,80 @@
 #include "Presets.h"
 #include <cassert>
 #include <string_view>
+static void testPedal(int sr){
+ bloom::Engine dry,wet;
+ for(auto* e:{&dry,&wet}){
+  e->target[28]=0;
+  e->target[20]=0;
+  e->prepare(sr);
+ }
+ wet.sustain(true);
+ for(int i=0;i<128;++i)for(float sample:wet.tick())assert(sample==0);
+ wet.on(57,.8f);
+ for(int i=0;i<sr/10;++i)wet.tick();
+ wet.off(57);
+ const float initial=wet.voices[0].body;
+ for(int i=0;i<sr/2;++i)wet.tick();
+ const auto& first=wet.voices[0];
+ assert(!first.held&&first.stage!=3&&first.body<initial&&first.body>initial*.6f);
+ wet.on(64,.7f);
+ wet.on(69,.6f);
+ wet.off(64);
+ for(int i=0;i<sr/4;++i)wet.tick();
+ assert(first.stage!=3&&wet.voices[1].stage!=3);
+ wet.sustain(false);
+ assert(first.stage==3&&wet.voices[1].stage==3&&wet.voices[2].stage!=3);
+ for(int i=0;i<sr/2;++i)wet.tick();
+ assert(first.body<.002f&&wet.voices[1].body<.002f&&wet.voices[2].body>.4f);
+
+ // Identical held notes isolate resonance from changes in release timing.
+ wet.prepare(sr);
+ for(auto* e:{&dry,&wet})e->on(60,.8f);
+ auto difference=[&](int frames){
+  double sum=0;
+  for(int i=0;i<frames;++i){
+   const auto a=dry.tick(),b=wet.tick();
+   for(int ch=0;ch<2;++ch)sum+=(a[ch]-b[ch])*(a[ch]-b[ch]);
+  }
+  return std::sqrt(sum/(2*frames));
+ };
+ const double before=difference(sr/10);
+ assert(before==0);
+ wet.sustain(true);
+ difference(sr/4);
+ const double ringing=difference(sr/10);
+ assert(ringing>.001);
+ wet.sustain(false);
+ const double tail=difference(sr/20);
+ assert(tail>ringing*.2&&tail<ringing);
+ difference(sr/2);
+ const double late=difference(sr/20);
+ assert(late<tail*.001);
+ // Once the resonators have drained, both held notes must still sound
+ // and the entire stereo output must match the pedal-free take again.
+ difference(sr);
+ double heldEnergy=0;
+ for(int i=0;i<sr/20;++i){
+  const auto a=dry.tick(),b=wet.tick();
+  assert(a==b);
+  for(float sample:b)heldEnergy+=sample*sample;
+ }
+ assert(heldEnergy>0);
+ wet.sustain(true);
+ difference(sr/10);
+ wet.stop(true);
+ for(int i=0;i<128;++i)for(float sample:wet.tick())assert(sample==0);
+
+ // At unity DI with no motion the output must equal the unmodified voice,
+ // including the key-off transient stored in its chorus delay line.
+ const auto& voice=dry.voices[0];
+ dry.off(60);
+ assert(voice.stage==3&&voice.keyoff==1);
+ for(int i=0;i<sr/4;++i){
+  const int written=voice.w;
+  for(float sample:dry.tick())assert(sample==voice.line[written]);
+ }
+}
 int main(){
  {
   auto render=[](float mix,float speaker){
@@ -108,6 +182,7 @@ int main(){
   assert(e.voices[1].delta[0]<.001f);
  }
  for(int sr:{44100,48000,96000}){
+  testPedal(sr);
   bloom::Engine e;e.prepare(sr);
   e.on(52,.8f);
   for(int i=0;i<sr;++i)e.tick();
