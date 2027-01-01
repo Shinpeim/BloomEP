@@ -24,27 +24,27 @@ int main(){
  }
  {
   const auto presets=bloom::factoryPresets();
-  assert(presets.size()==8);
+  assert(presets.size()==7);
   const auto& original=presets.front();
   assert(std::string_view(original.name)=="Original");
   auto expected=bloom::initial();
   expected[28]=0;
   assert(original.patch==expected);
-  for(int i=0;i<bloom::count;++i)assert(original.controls(i));
-  for(const auto& preset:presets)assert(std::string_view(preset.name)!="Original Dry");
-  assert(!presets[1].controls(28)&&!presets[1].controls(20));
-  for(size_t n=2;n<presets.size();++n){
+  assert(std::string_view(presets[1].name)=="Surge Rich");
+  for(int i:{1,2,20,28,29})assert(presets[1].patch[i]==expected[i]);
+  for(size_t n=0;n<presets.size();++n){
    const auto& preset=presets[n];
-   assert(preset.controls(28)&&preset.controls(29)&&preset.controls(20));
+   assert(std::string_view(preset.name)!="Original Dry");
+   assert(std::string_view(preset.name)!="Funk");
    for(size_t j=0;j<n;++j)assert(std::string_view(preset.name)!=presets[j].name);
    for(int i=0;i<bloom::count;++i){
     const auto& q=bloom::params[i];
     assert(preset.patch[i]>=q.lo&&preset.patch[i]<=q.hi);
    }
    for(int i:{12,13,14,15,16,17,18,19,24,25,26,27}){
-    assert(!preset.controls(i));
     assert(preset.patch[i]==bloom::params[i].init);
    }
+   if(n<2)continue;
    const bool reverse=std::string_view(preset.name)=="Reverse Pickup";
    const bool crystal=std::string_view(preset.name)=="Crystal";
    assert(preset.patch[8]==(crystal?.183f:0)&&preset.patch[10]==(reverse?1:0));

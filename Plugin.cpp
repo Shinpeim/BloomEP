@@ -30,13 +30,15 @@ class Piano final : public juce::AudioProcessor {
  friend class Panel;
  const decltype(bloom::factoryPresets()) bank=bloom::factoryPresets();
  std::atomic<int> selectedPreset{-1};
- bool matchesPreset(int index)const{
+ bool matchesPreset(int index){
+   const juce::ScopedLock lock(irLock);
+   if(stored.getSize())return false;
    for(int i=0;i<bloom::count;++i)
-     if(bank[index].controls(i)&&std::abs(values[i]->load()-bank[index].patch[i])>.00051f)
+     if(std::abs(values[i]->load()-bank[index].patch[i])>.00051f)
        return false;
    return true;
  }
- juce::String presetTitle()const{
+ juce::String presetTitle(){
    const int index=selectedPreset.load();
    if(index>=0)return juce::String(bank[index].name)+(matchesPreset(index)?"":" *");
    // Older sessions do not store a preset name.
@@ -232,9 +234,10 @@ public:
    presets.onChange=[this]{
      const int index=presets.getSelectedItemIndex();
      if(index<0)return;
+     // Only an explicit selection replaces a session's custom IR.
+     if(!processorRef.install({},{}))return;
      const auto& patch=processorRef.bank[index].patch;
      for(int i=0;i<bloom::count;++i){
-       if(!processorRef.bank[index].controls(i))continue;
        auto* param=state.getParameter(bloom::params[i].id);
        const float value=param->convertTo0to1(patch[i]);
        if(param->getValue()==value)continue;
