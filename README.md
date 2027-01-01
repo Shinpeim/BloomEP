@@ -30,7 +30,7 @@ MacでのビルドにはXcode Command Line Tools、Git、CMakeが必要です。
 | --- | --- |
 | `make au` / `make vst3` | 各形式のプラグインをビルド |
 | `make test` | DSPテストを実行 |
-| `make demo` | 試聴用WAVを生成（FFmpegが必要） |
+| `make demo` | 試聴用WAVを `out/BloomEP-Motion.wav` に生成（FFmpegが必要） |
 | `make doctor` | 開発環境とGitHub CLIの認証状態を確認 |
 
 ## ライセンス
