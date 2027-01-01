@@ -90,6 +90,16 @@ inline auto factoryPresets(){
  // ENV 1 fades in per-note, random-phase LFO 1 panning.
  iceBell[matrix]=3; iceBell[matrix+1]=5;
  iceBell[matrix+2]=.80f; iceBell[matrix+3]=1;
+
+ auto& reverse=bank[8].patch;
+ reverse[3]=.68f; reverse[5]=1; reverse[6]=.22f;
+ reverse[10]=1; reverse[11]=.32f; reverse[chorusDepth]=.27f;
+ reverse[speed2]=6.2f; reverse[mode2]=2;
+ // Fully wet chorus gives per-note wow with a small layer of flutter.
+ reverse[matrix]=1; reverse[matrix+1]=4; reverse[matrix+2]=.372f;
+ reverse[matrix+4]=7; reverse[matrix+5]=3; reverse[matrix+6]=.15f;
+ reverse[matrix+8]=4; reverse[matrix+9]=4;
+ reverse[matrix+10]=.014f; reverse[matrix+11]=1;
  return bank;
 }
 }
