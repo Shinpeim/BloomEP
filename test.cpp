@@ -3,6 +3,26 @@
 #include <string_view>
 int main(){
  {
+  auto render=[](float mix,float speaker){
+   bloom::Engine e;
+   e.target[28]=mix;
+   e.target[29]=speaker;
+   e.prepare(48000);
+   e.on(60,.8f);
+   std::array<float,4096> samples{};
+   for(auto& x:samples)x=e.tick()[0];
+   return samples;
+  };
+  const auto di=render(0,0),line=render(1,0),cab=render(1,1);
+  assert(di==render(0,1));
+  assert(di!=line&&line!=cab);
+  const auto halfSpeaker=render(1,.5f),halfMix=render(.5f,1);
+  for(size_t i=0;i<di.size();++i){
+   assert(std::abs(halfSpeaker[i]-(line[i]+cab[i])*.5f)<1e-5f);
+   assert(std::abs(halfMix[i]-(di[i]+cab[i])*.5f)<1e-5f);
+  }
+ }
+ {
   const auto presets=bloom::factoryPresets();
   assert(presets.front().patch==bloom::initial());
   bloom::Engine e;
