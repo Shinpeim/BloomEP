@@ -68,9 +68,9 @@ inline auto factoryPresets(){
 
  auto& crystal=bank[4].patch;
  crystal[3]=1.2f; crystal[5]=1; crystal[6]=.5f;
- crystal[9]=6.4f; crystal[tremPhase]=90;
- // ENV 1 raises depth to 46% while slowing tremolo to 1.6 Hz.
- crystal[matrix]=1; crystal[matrix+1]=0; crystal[matrix+2]=.46f;
+ crystal[8]=.183f; crystal[9]=6.4f; crystal[tremPhase]=90;
+ // ENV 1 raises depth from 18.3% to 90.1% while slowing tremolo to 1.6 Hz.
+ crystal[matrix]=1; crystal[matrix+1]=0; crystal[matrix+2]=.718f;
  crystal[matrix+4]=1; crystal[matrix+5]=1; crystal[matrix+6]=-.6f;
  // Key tracking spreads notes across the stereo field.
  crystal[matrix+8]=6; crystal[matrix+9]=5; crystal[matrix+10]=.95f;

@@ -40,7 +40,8 @@ int main(){
     assert(preset.patch[i]==bloom::params[i].init);
    }
    const bool reverse=std::string_view(preset.name)=="Reverse Pickup";
-   assert(preset.patch[8]==0&&preset.patch[10]==(reverse?1:0));
+   const bool crystal=std::string_view(preset.name)=="Crystal";
+   assert(preset.patch[8]==(crystal?.183f:0)&&preset.patch[10]==(reverse?1:0));
    const auto& p=preset.patch;
    const bool velvet=std::string_view(preset.name)=="Velvet";
    if(velvet){
@@ -49,10 +50,10 @@ int main(){
     assert(p[bloom::matrix]==1&&p[bloom::matrix+1]==2&&p[bloom::matrix+2]==.40f&&p[bloom::matrix+3]==0);
    }
    int used=velvet?1:0;
-   if(std::string_view(preset.name)=="Crystal"){
+   if(crystal){
     assert(p[3]==1.2f&&p[5]==1&&p[6]==.5f);
     assert(p[9]==6.4f&&p[bloom::tremPhase]==90);
-    const float routes[]={1,0,.46f,0, 1,1,-.6f,0, 6,5,.95f,0};
+    const float routes[]={1,0,.718f,0, 1,1,-.6f,0, 6,5,.95f,0};
     assert(std::equal(std::begin(routes),std::end(routes),p.begin()+bloom::matrix));
     used=3;
    }
