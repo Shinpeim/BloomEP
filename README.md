@@ -14,6 +14,10 @@ macOS 12以降（Apple Silicon / Intel）に対応しています。Logic Proで
 
 「Original」を選ぶと、音色と変調が初期設定に戻ります。
 
+Tone画面のAMPでMixを上げると、DI音にアンプ音が加わります。初期値は0%です。Driveで歪み、Trebleで高域を調整できます。Speakerはアンプのライン音（0%）とキャビネットIRを通した音（100%）のバランスです。「Original」と「Surge Rich」を選んだ場合はAMPとOutputの設定が維持されます。
+
+「Original Dry」から「Wooden」までの9音色はモジュレーションなしで、AMPとOutputも音色ごとに切り替わります。音量は同じ試聴フレーズのラウドネスを基準に調整しています。
+
 ## 開発
 
 MacでのビルドにはXcode Command Line Tools、Git、CMakeが必要です。初回ビルド時にJUCEをダウンロードします。

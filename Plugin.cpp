@@ -19,9 +19,10 @@ class Piano final : public juce::AudioProcessor {
        continue;
      }
      const bool phase=&q==&bloom::params[bloom::tremPhase];
+     const float defaultValue=(&q==&bloom::params[28])?0.f:q.init; // Start in DI.
      l.add(std::make_unique<juce::AudioParameterFloat>(
        juce::ParameterID{q.id,phase?2:1},q.name,
-       juce::NormalisableRange<float>{q.lo,q.hi,phase?1.f:.001f},q.init));
+       juce::NormalisableRange<float>{q.lo,q.hi,phase?1.f:.001f},defaultValue));
    }
    return l;
  }
@@ -39,7 +40,7 @@ class Piano final : public juce::AudioProcessor {
    if(index>=0)return juce::String(bank[index].name)+(matchesPreset(index)?"":" *");
    // Older sessions do not store a preset name.
    for(size_t i=0;i<bank.size();++i)
-     if(!bank[i].includesAmp&&matchesPreset(int(i)))return bank[i].name;
+     if(matchesPreset(int(i)))return bank[i].name;
    return "Custom";
  }
  State state{*this,nullptr,"BloomEP",layout()};
@@ -51,9 +52,6 @@ class Piano final : public juce::AudioProcessor {
  std::array<std::atomic<float>*,bloom::count> values{};
  void sync(){
    for(int i=0;i<bloom::count;++i)engine.target[i]=values[i]->load();
-   const int index=selectedPreset.load();
-   if(index<0||!bank[index].includesAmp)engine.target[28]=0;
-   else engine.target[20]+=bank[index].trimDb;
  }
  void event(const juce::MidiMessage& m){
    if(m.isNoteOn())engine.on(m.getNoteNumber(),m.getFloatVelocity());
@@ -122,6 +120,7 @@ public:
      const juce::ScopedLock lock(irLock);
      const int index=selectedPreset.load();
      if(index>=0)xml->setAttribute("factoryPreset",bank[index].name);
+     xml->setAttribute("ampSection",1);
      xml->setAttribute("irData",stored.toBase64Encoding());
      xml->setAttribute("irTitle",label);
      copyXmlToBinary(*xml,dest);
@@ -140,7 +139,16 @@ public:
        int index=-1;
        for(size_t i=0;i<bank.size();++i)
          if(name==bank[i].name)index=int(i);
+       const bool legacy=!xml->hasAttribute("ampSection");
+       xml->removeAttribute("ampSection");
        auto tree=juce::ValueTree::fromXml(*xml);
+       if(legacy){
+         // Previous builds bypassed the amp regardless of the saved Mix.
+         const auto mixId=bloom::params[28].id;
+         auto mix=tree.getChildWithProperty("id",mixId);
+         if(mix.isValid())mix.setProperty("value",0.f,nullptr);
+         else tree.appendChild(juce::ValueTree("PARAM",{{"id",mixId},{"value",0.f}}),nullptr);
+       }
        const auto id=bloom::params[bloom::tremPhase].id;
        if(!tree.getChildWithProperty("id",id).isValid())
          tree.appendChild(juce::ValueTree("PARAM",{{"id",id},{"value",0.f}}),nullptr);
@@ -197,11 +205,18 @@ class Panel final : public juce::AudioProcessorEditor, private juce::Timer {
      s->setColour(juce::Slider::thumbColourId,juce::Colour(0xff83e0c6));
      add(*s,x,y,w,26);
      sliderLinks.add(new State::SliderAttachment(state,q.id,*s));
+     if(i==28||i==29){
+       s->textFromValueFunction=[](double v){return juce::String(v*100,1)+"%";};
+       s->valueFromTextFunction=[](const juce::String& t){return t.getDoubleValue()/100;};
+       s->updateText();
+     }
+     if(i==2)s->setNumDecimalPlacesToDisplay(0);
    }
  }
  void showPage(){
    for(auto* c:routing)c->setVisible(!editingTone);
    for(auto* c:tone)c->setVisible(editingTone);
+   repaint();
    page.setButtonText(editingTone?"Modulation":"Tone");
  }
 public:
@@ -264,18 +279,33 @@ public:
      label(bloom::params[base[j]].name,x,y,134);control(base[j],x+134,y,148);
    }
    editingTone=true;
-   label("PIANO   /   DI",25,70,200,true);
-   int sound[]={0,21,22,23,30,31,32};
+   label("PIANO",24,68,180,true);
+   const int sound[]={0,21,22,23,30,31,32};
    for(int j=0;j<7;++j){
-     label(bloom::params[sound[j]].name,25,115+j*55,180);
-     control(sound[j],210,115+j*55,620);
+     int y=112+j*60;
+     label(bloom::params[sound[j]].name,24,y,150);
+     control(sound[j],174,y,260);
    }
+   label("AMP",476,68,180,true);
+   const int amp[]={1,2,29,28};
+   const char* ampNames[]={"Drive","Treble (Hz)","Speaker","Mix"};
+   for(int j=0;j<4;++j){
+     int y=112+j*60;
+     label(ampNames[j],476,y,110);
+     control(amp[j],586,y,290);
+   }
+   label("Speaker blends the amp line signal with the cabinet IR.",476,370,406);
+   label("Mix blends the DI signal with the complete amp sound.",476,398,406);
+   label("Raise Mix above 0% to hear the amp.",476,450,406,true);
+   label("Output dB",476,540,110);control(20,586,540,290);
    editingTone=false;showPage();
  }
  void paint(juce::Graphics& g)override{
    g.fillAll(juce::Colour(0xff172126));
    g.setColour(juce::Colour(0xff26353c));
-   for(int y:{0,201,475})g.fillRect(0,y,getWidth(),y==0?50:2);
+   g.fillRect(0,0,getWidth(),50);
+   if(editingTone)g.fillRect(454,68,2,502);
+   else for(int y:{201,475})g.fillRect(0,y,getWidth(),2);
    g.setColour(juce::Colours::white);g.setFont(18.f);
    g.drawText("Bloom EP    /    NekotgataSounds",24,0,264,50,juce::Justification::centredLeft);
  }

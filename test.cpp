@@ -3,19 +3,43 @@
 #include <string_view>
 int main(){
  {
+  auto render=[](float mix,float speaker){
+   bloom::Engine e;
+   e.target[28]=mix;
+   e.target[29]=speaker;
+   e.prepare(48000);
+   e.on(60,.8f);
+   std::array<float,4096> samples{};
+   for(auto& x:samples)x=e.tick()[0];
+   return samples;
+  };
+  const auto di=render(0,0),line=render(1,0),cab=render(1,1);
+  assert(di==render(0,1));
+  assert(di!=line&&line!=cab);
+  const auto halfSpeaker=render(1,.5f),halfMix=render(.5f,1);
+  for(size_t i=0;i<di.size();++i){
+   assert(std::abs(halfSpeaker[i]-(line[i]+cab[i])*.5f)<1e-5f);
+   assert(std::abs(halfMix[i]-(di[i]+cab[i])*.5f)<1e-5f);
+  }
+ }
+ {
   const auto presets=bloom::factoryPresets();
   assert(presets.front().patch==bloom::initial());
   assert(presets.size()==11);
   assert(!presets[0].controls(28)&&!presets[1].controls(28));
   for(size_t n=2;n<presets.size();++n){
    const auto& preset=presets[n];
-   assert(preset.controls(28)&&!preset.controls(20));
+   assert(preset.controls(28)&&preset.controls(29)&&preset.controls(20));
    for(size_t j=0;j<n;++j)assert(std::string_view(preset.name)!=presets[j].name);
    for(int i=0;i<bloom::count;++i){
     const auto& q=bloom::params[i];
     assert(preset.patch[i]>=q.lo&&preset.patch[i]<=q.hi);
    }
-   for(int i:{8,10,12,13,14,15,16,17,18,19,24,25,26,27})assert(preset.patch[i]==0);
+   for(int i:{12,13,14,15,16,17,18,19,24,25,26,27}){
+    assert(!preset.controls(i));
+    assert(preset.patch[i]==bloom::params[i].init);
+   }
+   assert(preset.patch[8]==0&&preset.patch[10]==0);
    for(int i=bloom::matrix;i<bloom::matrixEnd;i+=4)assert(preset.patch[i]==0);
   }
   bloom::Engine e;
