@@ -22,6 +22,7 @@ class Piano final : public juce::AudioProcessor {
    }
    return l;
  }
+ friend class Panel;
  State state{*this,nullptr,"BloomEP",layout()};
  bloom::Engine engine;
  juce::CriticalSection irLock;
@@ -31,6 +32,7 @@ class Piano final : public juce::AudioProcessor {
  std::array<std::atomic<float>*,bloom::count> values{};
  void sync(){
    for(int i=0;i<bloom::count;++i)engine.target[i]=values[i]->load();
+   engine.target[28]=0; // DI only during modulation development
  }
  void event(const juce::MidiMessage& m){
    if(m.isNoteOn())engine.on(m.getNoteNumber(),m.getFloatVelocity());
@@ -116,41 +118,99 @@ public:
 };
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter(){return new Piano();}
 
-class Panel final : public juce::AudioProcessorEditor,private juce::Timer {
- Piano& source;
- juce::GenericAudioProcessorEditor controls;
- juce::TextButton load{"Load WAV IR"},factory{"Internal"};
- juce::Label title;
- std::unique_ptr<juce::FileChooser> dialog;
- bool failed=false;
- void timerCallback()override{
-   title.setText(failed?juce::String("Invalid IR: mono/stereo WAV, max 250 ms"):source.currentIR(),juce::dontSendNotification);
+class Panel final : public juce::AudioProcessorEditor {
+ using State=juce::AudioProcessorValueTreeState;
+ State& state;
+ juce::OwnedArray<juce::Label> labels;
+ juce::OwnedArray<juce::Slider> sliders;
+ juce::OwnedArray<juce::ComboBox> menus;
+ juce::OwnedArray<State::SliderAttachment> sliderLinks;
+ juce::OwnedArray<State::ComboBoxAttachment> menuLinks;
+ juce::TextButton page{"Tone"};
+ std::vector<juce::Component*> routing, tone;
+ bool editingTone=false;
+
+ void add(juce::Component& c,int x,int y,int w,int h){
+   c.setBounds(x,y,w,h);
+   (editingTone?tone:routing).push_back(&c);
+   addChildComponent(c);
+ }
+ void label(juce::String text,int x,int y,int w,bool heading=false){
+   auto* l=labels.add(new juce::Label({},text));
+   l->setColour(juce::Label::textColourId,juce::Colour(heading?0xff83e0c6:0xffd6dfe5));
+   l->setJustificationType(juce::Justification::centredLeft);
+   add(*l,x,y,w,24);
+ }
+ void control(int i,int x,int y,int w){
+   auto q=bloom::params[i];
+   if(q.type!=bloom::continuous){
+     auto* m=menus.add(new juce::ComboBox);
+     m->addItemList(state.getParameter(q.id)->getAllValueStrings(),1);
+     add(*m,x,y,w,26);
+     menuLinks.add(new State::ComboBoxAttachment(state,q.id,*m));
+   }else{
+     auto* s=sliders.add(new juce::Slider);
+     s->setSliderStyle(juce::Slider::LinearHorizontal);
+     s->setTextBoxStyle(juce::Slider::TextBoxRight,false,58,23);
+     s->setColour(juce::Slider::thumbColourId,juce::Colour(0xff83e0c6));
+     add(*s,x,y,w,26);
+     sliderLinks.add(new State::SliderAttachment(state,q.id,*s));
+   }
+ }
+ void showPage(){
+   for(auto* c:routing)c->setVisible(!editingTone);
+   for(auto* c:tone)c->setVisible(editingTone);
+   page.setButtonText(editingTone?"Modulation":"Tone");
  }
 public:
- explicit Panel(Piano& piano):AudioProcessorEditor(piano),source(piano),controls(piano){
-   addAndMakeVisible(load);addAndMakeVisible(factory);
-   addAndMakeVisible(title);addAndMakeVisible(controls);
-   factory.onClick=[this]{source.install({},{});failed=false;source.updateHostDisplay();timerCallback();};
-   load.onClick=[this]{
-     dialog=std::make_unique<juce::FileChooser>("Choose cabinet impulse",juce::File{},"*.wav");
-     dialog->launchAsync(juce::FileBrowserComponent::openMode|juce::FileBrowserComponent::canSelectFiles,
-       [this](const juce::FileChooser& chooser){
-         auto f=chooser.getResult();if(!f.existsAsFile())return;
-         juce::MemoryBlock bytes;
-         failed=!(f.getSize()>0&&f.getSize()<=1048576&&f.loadFileAsData(bytes)&&source.install(std::move(bytes),f.getFileName()));
-         if(!failed)source.updateHostDisplay();
-         timerCallback();
-       });
-   };
-   setSize(630,620);timerCallback();startTimerHz(2);
+ explicit Panel(Piano& piano):AudioProcessorEditor(piano),state(piano.state){
+   setSize(900,614);
+   addAndMakeVisible(page);
+   page.setBounds(765,12,115,28);
+   page.onClick=[this]{editingTone=!editingTone;showPage();};
+   label("Output dB",455,14,85);control(20,540,13,200);
+   const char* stages[]={"Attack (s)","Decay (s)","Sustain","Release (s)"};
+   for(int j=0;j<4;++j)label(stages[j],102+j*196,55,190);
+   for(int n=0;n<2;++n){
+     int y=82+n*34;
+     label(n?"ENV 2":"ENV 1",20,y,80,true);
+     for(int j=0;j<4;++j)control((n?bloom::attack2:3)+j,100+j*196,y,188);
+     int x=20+n*436;
+     label(n?"LFO 2":"LFO 1",x,164,62,true);
+     label("Hz",x+62,164,30);control(n?bloom::speed2:7,x+92,164,150);
+     label("Phase",x+248,164,56);control(n?bloom::mode2:bloom::mode1,x+306,164,120);
+   }
+   label("ROUTES",20,211,90,true);
+   int left[]={98,292,490,714},width[]={176,180,206,164};
+   const char* names[]={"Source","Destination","Amount (-1 ... +1)","Scale by"};
+   for(int j=0;j<4;++j)label(names[j],left[j],211,width[j]);
+   for(int r=0;r<bloom::slots;++r){
+     int y=240+34*r;
+     label(juce::String(r+1),36,y,40,true);
+     for(int j=0;j<4;++j)control(bloom::matrix+4*r+j,left[j],y,width[j]);
+   }
+   label("Try   LFO 2   >   Pan      Amount +0.90      Scale by ENV 1     /     Hold a chord to hear the stereo movement grow.",20,446,860);
+   label("BASE VALUES",20,481,180,true);
+   int base[]={8,9,bloom::pan,10,11,bloom::chorusDepth};
+   for(int j=0;j<6;++j){
+     int x=18+290*(j%3),y=515+38*(j/3);
+     label(bloom::params[base[j]].name,x,y,134);control(base[j],x+134,y,148);
+   }
+   editingTone=true;
+   label("PIANO   /   DI",25,70,200,true);
+   int sound[]={0,21,22,23,30,31,32};
+   for(int j=0;j<7;++j){
+     label(bloom::params[sound[j]].name,25,115+j*55,180);
+     control(sound[j],210,115+j*55,620);
+   }
+   editingTone=false;showPage();
  }
- void paint(juce::Graphics& g)override{g.fillAll(juce::Colour(0xff20282d));}
- void resized()override{
-   auto area=getLocalBounds().reduced(8);
-   auto row=area.removeFromTop(34);
-   load.setBounds(row.removeFromLeft(115).reduced(2));
-   factory.setBounds(row.removeFromLeft(90).reduced(2));
-   title.setBounds(row);controls.setBounds(area);
+ void paint(juce::Graphics& g)override{
+   g.fillAll(juce::Colour(0xff172126));
+   g.setColour(juce::Colour(0xff26353c));
+   for(int y:{0,201,475})g.fillRect(0,y,getWidth(),y==0?50:2);
+   g.setColour(juce::Colours::white);g.setFont(18.f);
+   g.drawText("Bloom EP    /    NekotgataSounds",24,0,410,50,juce::Justification::centredLeft);
  }
 };
 juce::AudioProcessorEditor* Piano::createEditor(){return new Panel(*this);}

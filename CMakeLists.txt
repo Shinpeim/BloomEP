@@ -9,7 +9,7 @@ if(APPLE)
   list(APPEND formats AU)
 endif()
 juce_add_plugin(BloomEP
-  COMPANY_NAME "Bloom Lab"
+  COMPANY_NAME "NekotgataSounds"
   BUNDLE_ID "audio.bloomlab.bloomep"
   PLUGIN_MANUFACTURER_CODE Blab
   PLUGIN_CODE Blep
