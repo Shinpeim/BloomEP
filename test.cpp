@@ -5,6 +5,19 @@ int main(){
  {
   const auto presets=bloom::factoryPresets();
   assert(presets.front().patch==bloom::initial());
+  assert(presets.size()==11);
+  assert(!presets[0].controls(28)&&!presets[1].controls(28));
+  for(size_t n=2;n<presets.size();++n){
+   const auto& preset=presets[n];
+   assert(preset.controls(28)&&!preset.controls(20));
+   for(size_t j=0;j<n;++j)assert(std::string_view(preset.name)!=presets[j].name);
+   for(int i=0;i<bloom::count;++i){
+    const auto& q=bloom::params[i];
+    assert(preset.patch[i]>=q.lo&&preset.patch[i]<=q.hi);
+   }
+   for(int i:{8,10,12,13,14,15,16,17,18,19,24,25,26,27})assert(preset.patch[i]==0);
+   for(int i=bloom::matrix;i<bloom::matrixEnd;i+=4)assert(preset.patch[i]==0);
+  }
   bloom::Engine e;
   const auto rich=std::find_if(presets.begin(),presets.end(),[](const auto& p){
    return std::string_view(p.name)=="Surge Rich";

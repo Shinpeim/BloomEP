@@ -28,13 +28,9 @@ class Piano final : public juce::AudioProcessor {
  friend class Panel;
  const decltype(bloom::factoryPresets()) bank=bloom::factoryPresets();
  std::atomic<int> selectedPreset{-1};
- static bool presetControls(int i){
-   // Output and the bypassed amp/cab settings are independent of presets.
-   return i!=20&&i!=1&&i!=2&&i!=27&&i!=28&&i!=29;
- }
  bool matchesPreset(int index)const{
    for(int i=0;i<bloom::count;++i)
-     if(presetControls(i)&&std::abs(values[i]->load()-bank[index].patch[i])>.00051f)
+     if(bank[index].controls(i)&&std::abs(values[i]->load()-bank[index].patch[i])>.00051f)
        return false;
    return true;
  }
@@ -43,7 +39,7 @@ class Piano final : public juce::AudioProcessor {
    if(index>=0)return juce::String(bank[index].name)+(matchesPreset(index)?"":" *");
    // Older sessions do not store a preset name.
    for(size_t i=0;i<bank.size();++i)
-     if(matchesPreset(int(i)))return bank[i].name;
+     if(!bank[i].includesAmp&&matchesPreset(int(i)))return bank[i].name;
    return "Custom";
  }
  State state{*this,nullptr,"BloomEP",layout()};
@@ -55,7 +51,9 @@ class Piano final : public juce::AudioProcessor {
  std::array<std::atomic<float>*,bloom::count> values{};
  void sync(){
    for(int i=0;i<bloom::count;++i)engine.target[i]=values[i]->load();
-   engine.target[28]=0; // DI only during modulation development
+   const int index=selectedPreset.load();
+   if(index<0||!bank[index].includesAmp)engine.target[28]=0;
+   else engine.target[20]+=bank[index].trimDb;
  }
  void event(const juce::MidiMessage& m){
    if(m.isNoteOn())engine.on(m.getNoteNumber(),m.getFloatVelocity());
@@ -219,7 +217,7 @@ public:
      if(index<0)return;
      const auto& patch=processorRef.bank[index].patch;
      for(int i=0;i<bloom::count;++i){
-       if(!Piano::presetControls(i))continue;
+       if(!processorRef.bank[index].controls(i))continue;
        auto* param=state.getParameter(bloom::params[i].id);
        const float value=param->convertTo0to1(patch[i]);
        if(param->getValue()==value)continue;
