@@ -2,6 +2,19 @@
 
 Rhodes系エレピの各音に独立した揺れを付けられる、AU / VST3 音源の試作です。先に伸ばした和音を揺らしながら、新しく弾いた音は中央からまっすぐ立ち上げられます。
 
+## Macにインストールする
+
+初回の自動公開後は、[最新版のBloomEP-macOS.pkg](https://github.com/Shinpeim/BloomEP/releases/latest/download/BloomEP-macOS.pkg) をダウンロードします。対象はmacOS 12以降のApple Silicon / Intel Macです。
+
+1. DAWを終了し、ダウンロードしたpkgをダブルクリックします。
+2. 画面の案内に従い、管理者権限でインストールします。AUとVST3の両方が全ユーザー用に入ります。
+3. DAWを開きます。Logic Proではソフトウェア音源の「AU Instruments → NekotgataSounds → Bloom EP → Stereo」を選びます。VST3対応DAWでは必要に応じてプラグインを再スキャンします。
+
+更新も同じ手順です。以前手動で入れた場合は、ユーザーの `~/Library/Audio/Plug-Ins/` に同名の旧版が残っていないか確認してください。アンインストールするにはDAWを終了し、以下の2つをゴミ箱へ移動します。
+
+- `/Library/Audio/Plug-Ins/Components/Bloom EP.component`
+- `/Library/Audio/Plug-Ins/VST3/Bloom EP.vst3`
+
 ## 開発コマンド
 
 | コマンド | 動作 |
@@ -72,3 +85,20 @@ c++ -std=c++17 -O2 demo.cpp -o demo
 ## ライセンス
 
 Bloom EP のコードは [MIT License](LICENSE) です。ビルド時に取得する [JUCE](https://github.com/juce-framework/JUCE/tree/8.0.6) には独自のライセンスが適用されます。バイナリ配布時には依存ライブラリの条件も確認してください。
+
+## 自動配布の初期設定（管理者向け）
+
+初回マージ前にJUCEの配布条件を確認し、GitHubの Settings → Secrets and variables → Actions に次のRepository secretsを登録します。証明書やパスワードはリポジトリに置きません。
+
+| 名前 | 内容 |
+| --- | --- |
+| APPLE_TEAM_ID | Apple DeveloperのTeam ID |
+| APPLE_SIGNER | 証明書名の組織名または個人名部分（Developer ID Applicationの接頭辞と末尾のTeam IDを除く） |
+| DEVELOPER_ID_P12_BASE64 | キーチェーンアクセスでDeveloper ID ApplicationとDeveloper ID Installerを秘密鍵付きで一緒に書き出したp12。Macで `base64 -i signing.p12 \| pbcopy` して貼り付ける |
+| DEVELOPER_ID_PASSWORD | p12の書き出しパスワード |
+| APPLE_ID | 公証に使用するApple Accountのメールアドレス |
+| APPLE_APP_PASSWORD | 公証用のアプリ用パスワード |
+
+PRではDSPテストとUniversal版のビルド、pkgの展開検査まで実行します。mainへのpush時はさらに署名、公証、公証チケットの添付と検証を行います。Secrets不足や検証失敗時には公開しません。設定修正後はActionsから失敗したジョブを再実行できます。
+
+公開対象は処理時点のmain先頭です。GitHub Releasesに `main-<コミットSHA>` としてpkgとSHA-256チェックサムを公開し、Latestを更新します。節目の `vX.Y.Z` タグは従来どおり別途決めます。初回公開後は別のMacでダウンロードからインストール、auval、Logic ProとVST3対応DAWでの読み込みまで確認してください。

@@ -18,3 +18,79 @@ jobs:
         with:
           persist-credentials: false
       - run: make test
+
+  installer:
+    needs: test
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      PKG: BloomEP-macOS.pkg
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build Universal AU and VST3
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
+          cmake --build build --target BloomEP_AU BloomEP_VST3 --parallel 3
+      - name: Check installer layout and architectures
+        run: bash scripts/package-macos.sh build/BloomEP_artefacts/Release check.pkg "$GITHUB_RUN_NUMBER"
+      - name: Sign and notarize
+        if: github.event_name == 'push'
+        env:
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          SIGNER: ${{ secrets.APPLE_SIGNER }}
+          CERTS: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
+          PASSWORD: ${{ secrets.DEVELOPER_ID_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          : "${TEAM_ID:?Configure Apple signing secrets first}" "${SIGNER:?}" "${CERTS:?}" "${PASSWORD:?}" "${APPLE_ID:?}" "${APP_PASSWORD:?}"
+          keychain="$RUNNER_TEMP/build.keychain-db"
+          key=$(openssl rand -hex 32)
+          security create-keychain -p "$key" "$keychain"
+          trap 'security delete-keychain "$keychain"' EXIT
+          security unlock-keychain -p "$key" "$keychain"
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          echo "$CERTS" | base64 -D > "$RUNNER_TEMP/signing.p12"
+          security import "$RUNNER_TEMP/signing.p12" -k "$keychain" -P "$PASSWORD" -T /usr/bin/codesign -T /usr/bin/pkgbuild -T /usr/bin/productsign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$key" "$keychain"
+          bash scripts/package-macos.sh build/BloomEP_artefacts/Release "$PKG" "$GITHUB_RUN_NUMBER"
+          pkgutil --check-signature "$PKG"
+          xcrun notarytool submit "$PKG" --apple-id "$APPLE_ID" --team-id "$TEAM_ID" --password "$APP_PASSWORD" --wait
+          xcrun stapler staple "$PKG"
+          xcrun stapler validate "$PKG"
+          spctl --assess --type install --verbose "$PKG"
+          shasum -a 256 "$PKG" > "$PKG.sha256"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
+        with:
+          name: signed-macos
+          path: BloomEP-macOS.pkg*
+          if-no-files-found: error
+
+  publish:
+    needs: installer
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: publish-macos
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: signed-macos
+      - name: Publish latest main build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha256sum -c BloomEP-macOS.pkg.sha256
+          if [[ $(gh api "repos/$GH_REPO/commits/main" --jq .sha) != "$GITHUB_SHA" ]]; then
+            echo "Superseded by a newer main commit"
+            exit 0
+          fi
+          gh release create "main-$GITHUB_SHA" BloomEP-macOS.pkg BloomEP-macOS.pkg.sha256 \
+            --target "$GITHUB_SHA" --latest --title "Bloom EP · macOS · ${GITHUB_SHA:0:7}" \
+            --notes "macOS 12以降（Apple Silicon / Intel）。DAWを終了し、BloomEP-macOS.pkgを開くとAUとVST3が入ります。mainの自動ビルドです。"
