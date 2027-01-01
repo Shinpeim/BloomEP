@@ -40,7 +40,15 @@ int main(){
     assert(preset.patch[i]==bloom::params[i].init);
    }
    assert(preset.patch[8]==0&&preset.patch[10]==0);
-   for(int i=bloom::matrix;i<bloom::matrixEnd;i+=4)assert(preset.patch[i]==0);
+   const auto& p=preset.patch;
+   const bool velvet=std::string_view(preset.name)=="Velvet";
+   if(velvet){
+    assert(p[3]==.85f&&p[5]==1&&p[6]==.6f);
+    assert(p[11]==.38f&&p[bloom::chorusDepth]==3.4f);
+    assert(p[bloom::matrix+1]==2&&p[bloom::matrix+2]==.40f&&p[bloom::matrix+3]==0);
+   }
+   for(int i=bloom::matrix;i<bloom::matrixEnd;i+=4)
+    assert(p[i]==(velvet&&i==bloom::matrix?1:0));
   }
   bloom::Engine e;
   const auto rich=std::find_if(presets.begin(),presets.end(),[](const auto& p){

@@ -47,7 +47,7 @@ inline auto factoryPresets(){
  rich[matrix+5]=1; // Trem Rate
  rich[matrix+6]=-.64f;
 
- return std::array{
+ auto bank=std::array{
    Preset{"Original",initial()},Preset{"Surge Rich",rich},
    // Name, Tine, Bark, Pickup, Softness, Damping, Round, Drive, Hz, Mix, Speaker, Damper, Output dB
    rhodes("Original Dry", .56f, .72f, .28f, .68f, .65f, .88f, 3, 5200, 1, 1, .28f, -7.24f),
@@ -60,5 +60,13 @@ inline auto factoryPresets(){
    rhodes("Reverse Pickup", .8f, .2f, -1, .5f, .4f, 1, 1, 9000, 0, 0, .28f, -1.51f),
    rhodes("Wooden", .1f, .1f, 0, 0, 1, .5f, 3, 6000, 1, .4f, 1, -7.34f),
  };
+ auto& velvet=bank[3].patch;
+ velvet[3]=.85f; velvet[5]=1; velvet[6]=.6f;
+ velvet[11]=.38f; velvet[chorusDepth]=3.4f;
+ // ENV 1 fades in chorus independently for each note.
+ velvet[matrix]=1;
+ velvet[matrix+1]=2;
+ velvet[matrix+2]=.40f;
+ return bank;
 }
 }

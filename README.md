@@ -16,7 +16,7 @@ macOS 12以降（Apple Silicon / Intel）に対応しています。Logic Proで
 
 Tone画面のAMPでMixを上げると、DI音にアンプ音が加わります。初期値は0%です。Driveで歪み、Trebleで高域を調整できます。Speakerはアンプのライン音（0%）とキャビネットIRを通した音（100%）のバランスです。「Original」と「Surge Rich」を選んだ場合はAMPとOutputの設定が維持されます。
 
-「Original Dry」から「Wooden」までの9音色はモジュレーションなしで、AMPとOutputも音色ごとに切り替わります。音量は同じ試聴フレーズのラウドネスを基準に調整しています。
+「Original Dry」から「Wooden」までの9音色は、AMPとOutputも音色ごとに切り替わります。「Velvet」では、各音のコーラスが打鍵から0.85秒で40%まで深くなります。音量は同じ試聴フレーズのラウドネスを基準に調整しています。
 
 ## 開発
 
