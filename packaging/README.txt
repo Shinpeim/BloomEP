@@ -1,3 +1,7 @@
+日本語 / English follows below.
+
+日本語
+------
 Bloom EP for macOS 12以降（Apple Silicon / Intel）
 
 1. DAWを終了します。Logic ProではAUだけで使用できます。
@@ -27,3 +31,44 @@ Bloom EP for macOS 12以降（Apple Silicon / Intel）
 
 削除するにはDAWを終了し、コピーしたファイルをゴミ箱へ移動します。
 配布元 https://github.com/Shinpeim/BloomEP/releases
+
+English
+-------
+Bloom EP for macOS 12 or later (Apple Silicon / Intel)
+
+Installation and updates
+
+1. Quit your DAW. Logic Pro only needs the AU version.
+2. In Finder, press Shift + Command + G and enter the destination path
+   below for the format you need. Copy the entire plug-in bundle into
+   that folder. If you are updating, replace the previous version.
+
+   AU    Bloom EP.component
+         ~/Library/Audio/Plug-Ins/Components/
+
+   VST3  Bloom EP.vst3
+         ~/Library/Audio/Plug-Ins/VST3/
+
+   Create the destination folder if it does not exist. If an older version
+   is installed for all users in /Library/Audio/Plug-Ins/, make sure you
+   have only one copy of each format installed.
+
+3. Start your DAW. In Logic Pro, select the following on a software
+   instrument track:
+   AU Instruments → NekotgataSounds → Bloom EP → Stereo
+   If you cannot find it, rescan it in Plug-in Manager.
+
+If macOS displays a warning
+
+This release has only an ad hoc signature. Apple has not notarized it.
+If macOS says it cannot verify the developer, check the download source
+and the file. Proceed only if you trust both. Go to System Settings →
+Privacy & Security (on macOS 12, System Preferences → Security & Privacy
+→ General). If a button appears to allow this plug-in, click it.
+Restart your DAW and rescan the plug-in. The plug-in may still fail to
+load on some systems.
+
+Uninstalling
+
+Quit your DAW and move the files you copied to the Trash.
+Releases: https://github.com/Shinpeim/BloomEP/releases
