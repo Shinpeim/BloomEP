@@ -12,17 +12,18 @@ class Piano final : public juce::AudioProcessor {
      {"Trem Depth","Trem Rate","Chorus Mix","Chorus Rate","Chorus Depth","Pan"},
      {"None","ENV 1","ENV 2"}
    };
-   for(const auto& q:bloom::params){
+   const auto defaults=bloom::pluginDefaults();
+   for(int i=0;i<bloom::count;++i){
+     const auto& q=bloom::params[i];
      if(q.type!=bloom::continuous){
        l.add(std::make_unique<juce::AudioParameterChoice>(
-         juce::ParameterID{q.id,1},q.name,choices[q.type],int(q.init)));
+         juce::ParameterID{q.id,1},q.name,choices[q.type],int(defaults[i])));
        continue;
      }
      const bool phase=&q==&bloom::params[bloom::tremPhase];
-     const float defaultValue=(&q==&bloom::params[28])?0.f:q.init; // Start in DI.
      l.add(std::make_unique<juce::AudioParameterFloat>(
        juce::ParameterID{q.id,phase?2:1},q.name,
-       juce::NormalisableRange<float>{q.lo,q.hi,phase?1.f:.001f},defaultValue));
+       juce::NormalisableRange<float>{q.lo,q.hi,phase?1.f:.001f},defaults[i]));
    }
    return l;
  }
@@ -134,7 +135,8 @@ public:
        if(encoded.isNotEmpty()&&!bytes.fromBase64Encoding(encoded))return;
        if(!install(std::move(bytes),xml->getStringAttribute("irTitle")))return;
        xml->removeAttribute("irData");xml->removeAttribute("irTitle");
-       const auto name=xml->getStringAttribute("factoryPreset");
+       auto name=xml->getStringAttribute("factoryPreset");
+       if(name=="Original Dry")name="Original"; // Keep the saved parameter values.
        xml->removeAttribute("factoryPreset");
        int index=-1;
        for(size_t i=0;i<bank.size();++i)

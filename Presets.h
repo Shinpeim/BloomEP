@@ -2,15 +2,23 @@
 #include "Engine.h"
 
 namespace bloom {
+inline Patch pluginDefaults(){
+ auto p=initial();
+ p[28]=0; // The plugin starts in DI.
+ return p;
+}
+
+enum class PresetScope { All, ToneAndModulation, Visible };
 struct Preset {
  const char* name;
  Patch patch;
- bool includesAmpAndOutput=false;
+ PresetScope scope;
 
  bool controls(int i)const{
+   if(scope==PresetScope::All)return true;
    // Legacy modulation parameters have no controls on either page.
    if((i>=12&&i<=19)||(i>=24&&i<=27))return false;
-   return includesAmpAndOutput||(i!=1&&i!=2&&i!=20&&i!=28&&i!=29);
+   return scope==PresetScope::Visible||(i!=1&&i!=2&&i!=20&&i!=28&&i!=29);
  }
 };
 
@@ -21,7 +29,7 @@ inline Preset rhodes(const char* name,float tine,float bark,float pickup,float s
  p[0]=tine; p[21]=bark; p[22]=pickup; p[23]=damper;
  p[30]=soft; p[31]=damping; p[32]=round;
  p[1]=drive; p[2]=treble; p[28]=mix; p[29]=speaker; p[20]=outputDb;
- return {name,p,true};
+ return {name,p,PresetScope::Visible};
 }
 
 inline auto factoryPresets(){
@@ -48,9 +56,9 @@ inline auto factoryPresets(){
  rich[matrix+6]=-.64f;
 
  auto bank=std::array{
-   Preset{"Original",initial()},Preset{"Surge Rich",rich},
+   Preset{"Original",pluginDefaults(),PresetScope::All},
+   Preset{"Surge Rich",rich,PresetScope::ToneAndModulation},
    // Name, Tine, Bark, Pickup, Softness, Damping, Round, Drive, Hz, Mix, Speaker, Damper, Output dB
-   rhodes("Original Dry", .56f, .72f, .28f, .68f, .65f, .88f, 3, 5200, 1, 1, .28f, -7.24f),
    rhodes("Velvet", .32f, .38f, .18f, .88f, .85f, 1, 2.5f, 3300, 1, 1, .2f, -5.91f),
    rhodes("Crystal", .78f, .4f, .44f, .51f, .32f, .66f, 1.8f, 7600, .84f, .48f, .22f, -2.57f),
    rhodes("Funk", .68f, .95f, .35f, .4f, .5f, .72f, 4.8f, 5600, 1, .9f, .35f, -10.70f),
@@ -58,7 +66,7 @@ inline auto factoryPresets(){
    rhodes("Ice Bell", 1, 0, 0, 0, 0, 0, 1, 10000, 0, 0, 0, -0.04f),
    rhodes("Reverse Pickup", .8f, .2f, -1, .5f, .4f, 1, 1, 9000, 0, 0, .28f, -1.51f),
  };
- auto& velvet=bank[3].patch;
+ auto& velvet=bank[2].patch;
  velvet[3]=.65f; velvet[5]=1; velvet[6]=.6f;
  velvet[11]=.75f; velvet[chorusDepth]=3.4f;
  // ENV 1 fades in chorus independently for each note.
@@ -66,7 +74,7 @@ inline auto factoryPresets(){
  velvet[matrix+1]=2;
  velvet[matrix+2]=.40f;
 
- auto& crystal=bank[4].patch;
+ auto& crystal=bank[3].patch;
  crystal[3]=1.2f; crystal[5]=1; crystal[6]=.5f;
  crystal[8]=.183f; crystal[9]=6.4f; crystal[tremPhase]=90;
  // ENV 1 raises depth from 18.3% to 90.1% while slowing tremolo to 1.6 Hz.
@@ -75,7 +83,7 @@ inline auto factoryPresets(){
  // Key tracking spreads notes across the stereo field.
  crystal[matrix+8]=6; crystal[matrix+9]=5; crystal[matrix+10]=.95f;
 
- auto& pillow=bank[6].patch;
+ auto& pillow=bank[5].patch;
  pillow[3]=.72f; pillow[5]=1; pillow[6]=.55f;
  pillow[9]=.78f; pillow[tremPhase]=60;
  // Split ENV 1 * (1.52 - 1.96 * velocity) across four bipolar routes.
@@ -84,7 +92,7 @@ inline auto factoryPresets(){
  pillow[matrix+8]=1; pillow[matrix+10]=.54f;
  pillow[matrix+12]=5; pillow[matrix+14]=-1; pillow[matrix+15]=1;
 
- auto& iceBell=bank[7].patch;
+ auto& iceBell=bank[6].patch;
  iceBell[3]=.38f; iceBell[5]=1; iceBell[6]=.35f;
  iceBell[7]=.46f; iceBell[mode1]=2;
  // ENV 1 fades in per-note, random-phase LFO 1 panning.
@@ -94,7 +102,7 @@ inline auto factoryPresets(){
  iceBell[11]=.52f; iceBell[chorusDepth]=2.6f;
  iceBell[matrix+4]=5; iceBell[matrix+5]=2; iceBell[matrix+6]=.55f;
 
- auto& reverse=bank[8].patch;
+ auto& reverse=bank[7].patch;
  reverse[3]=.68f; reverse[5]=1; reverse[6]=.22f;
  reverse[10]=1; reverse[11]=.32f; reverse[chorusDepth]=.27f;
  reverse[speed2]=6.2f; reverse[mode2]=2;

@@ -24,9 +24,15 @@ int main(){
  }
  {
   const auto presets=bloom::factoryPresets();
-  assert(presets.front().patch==bloom::initial());
-  assert(presets.size()==9);
-  assert(!presets[0].controls(28)&&!presets[1].controls(28));
+  assert(presets.size()==8);
+  const auto& original=presets.front();
+  assert(std::string_view(original.name)=="Original");
+  auto expected=bloom::initial();
+  expected[28]=0;
+  assert(original.patch==expected);
+  for(int i=0;i<bloom::count;++i)assert(original.controls(i));
+  for(const auto& preset:presets)assert(std::string_view(preset.name)!="Original Dry");
+  assert(!presets[1].controls(28)&&!presets[1].controls(20));
   for(size_t n=2;n<presets.size();++n){
    const auto& preset=presets[n];
    assert(preset.controls(28)&&preset.controls(29)&&preset.controls(20));
