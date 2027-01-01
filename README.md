@@ -10,7 +10,7 @@ Bloom EPは、AUとVST3に対応したエレクトリックピアノ音源です
 
 対応環境はmacOS 12以降（Apple Silicon / Intel）です。
 
-[最新版のZIP](https://github.com/Shinpeim/BloomEP/releases/latest/download/BloomEP-macOS.zip) · [インストール手順（同梱のREADME.txt）](packaging/README.txt)
+[最新版のZIP](https://github.com/Shinpeim/BloomEP/releases/latest/download/BloomEP-macOS.zip) · [対応ソースとライセンス](https://github.com/Shinpeim/BloomEP/releases/latest) · [インストール手順（同梱のREADME.txt）](packaging/README.txt)
 
 ### 開発
 
@@ -42,7 +42,7 @@ Bloom EP is an electric piano plug-in available in AU and VST3 formats.
 
 Bloom EP runs on macOS 12 or later (Apple Silicon / Intel).
 
-[Latest ZIP](https://github.com/Shinpeim/BloomEP/releases/latest/download/BloomEP-macOS.zip) · [Installation instructions (included README.txt)](packaging/README.txt)
+[Latest ZIP](https://github.com/Shinpeim/BloomEP/releases/latest/download/BloomEP-macOS.zip) · [Corresponding source and licenses](https://github.com/Shinpeim/BloomEP/releases/latest) · [Installation instructions (included README.txt)](packaging/README.txt)
 
 ### Development
 
