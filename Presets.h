@@ -59,8 +59,8 @@ inline auto factoryPresets(){
    rhodes("Reverse Pickup", .8f, .2f, -1, .5f, .4f, 1, 1, 9000, 0, 0, .28f, -1.51f),
  };
  auto& velvet=bank[3].patch;
- velvet[3]=.85f; velvet[5]=1; velvet[6]=.6f;
- velvet[11]=.38f; velvet[chorusDepth]=3.4f;
+ velvet[3]=.65f; velvet[5]=1; velvet[6]=.6f;
+ velvet[11]=.75f; velvet[chorusDepth]=3.4f;
  // ENV 1 fades in chorus independently for each note.
  velvet[matrix]=1;
  velvet[matrix+1]=2;

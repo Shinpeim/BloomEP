@@ -44,8 +44,8 @@ int main(){
    const auto& p=preset.patch;
    const bool velvet=std::string_view(preset.name)=="Velvet";
    if(velvet){
-    assert(p[3]==.85f&&p[5]==1&&p[6]==.6f);
-    assert(p[11]==.38f&&p[bloom::chorusDepth]==3.4f);
+    assert(p[3]==.65f&&p[5]==1&&p[6]==.6f);
+    assert(p[11]==.75f&&p[bloom::chorusDepth]==3.4f);
     assert(p[bloom::matrix]==1&&p[bloom::matrix+1]==2&&p[bloom::matrix+2]==.40f&&p[bloom::matrix+3]==0);
    }
    int used=velvet?1:0;
