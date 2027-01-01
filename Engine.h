@@ -105,7 +105,50 @@ struct Tone {
  void clear(){for(auto& f:stages)f.z1=f.z2=0;}
  float tick(double x){for(auto& f:stages)x=f.process(x);return float(x);}
 };
+// Sympathetic modes from A2 to A6, slightly offset from the played partials.
+struct PedalResonance {
+ struct Mode {
+   double cosine,sine;
+   double real[2],imag[2];
+ };
+ Mode modes[49]{};
+ double open=0,damped=0;
+ bool active=false;
+ void clear(){
+   for(auto& m:modes)for(int ch=0;ch<2;++ch)m.real[ch]=m.imag[ch]=0;
+   active=false;
+ }
+ void prepare(double sr){
+   open=std::exp(-1/(.24*sr));
+   damped=std::exp(-1/(.055*sr));
+   int index=0;
+   for(auto& m:modes){
+     double angle=tau*(110*std::exp2(index++/12.)+.6)/sr;
+     m.cosine=std::cos(angle);
+     m.sine=std::sin(angle);
+   }
+   clear();
+ }
+ void mix(std::array<float,2>& signal,bool pedal){
+   if(!active&&(!pedal||(signal[0]==0&&signal[1]==0)))return;
+   const double decay=pedal?open:damped;
+   // Normalize resonant gain across sample rates. Only stored energy rings on release.
+   const double gain=pedal?2*.19*(1-open):0;
+   double wet[2]{},energy=0;
+   for(auto& m:modes)for(int ch=0;ch<2;++ch){
+     const double x=m.real[ch],y=m.imag[ch];
+     m.real[ch]=decay*(m.cosine*x-m.sine*y)+gain*signal[ch];
+     m.imag[ch]=decay*(m.sine*x+m.cosine*y);
+     wet[ch]+=m.real[ch];
+     energy+=m.real[ch]*m.real[ch]+m.imag[ch]*m.imag[ch];
+   }
+   for(int ch=0;ch<2;++ch)signal[ch]+=float(wet[ch]);
+   active=true;
+   if(energy<1e-22)clear();
+ }
+};
 struct Engine {
+ PedalResonance resonance;
  Tone tone[2];
  std::array<Voice,32> voices;
  Cabinet cab;
@@ -124,6 +167,7 @@ struct Engine {
  float lp[2]{},dc[2]{};
  void prepare(double rate){
    sr=rate;for(auto& f:tone)f.prepare(sr);cab.factory(sr);pedal=false;lfo=lfo2=0;seed=17413;p=target;
+   resonance.prepare(sr);
    for(auto& v:voices){v=Voice{};v.line.resize(int(sr*.025)+4);}
    for(int i=0;i<2;i++)lp[i]=dc[i]=0;
  }
@@ -141,7 +185,7 @@ struct Engine {
  void sustain(bool down){pedal=down;if(!down)for(auto& v:voices)if(!v.held)v.release();}
  void stop(bool hard){
    pedal=false;for(auto& v:voices){v.held=false;v.release();if(hard)v.key=-1;}
-   if(hard){cab.reset();for(auto& f:tone)f.clear();}
+   if(hard){resonance.clear();cab.reset();for(auto& f:tone)f.clear();}
    if(hard)for(int i=0;i<2;i++)lp[i]=dc[i]=0;
  }
  std::array<float,2> tick(){
@@ -225,6 +269,7 @@ struct Engine {
      v.valid=std::min(v.valid+1,int(v.line.size()));
      if(v.body<.00002)v.key=-1;
    }
+   resonance.mix(y,pedal);
    if(p[28]==0){
      float level=std::pow(10.f,p[20]/20);
      return {level*y[0],level*y[1]};
