@@ -26,6 +26,26 @@ class Piano final : public juce::AudioProcessor {
    return l;
  }
  friend class Panel;
+ const decltype(bloom::factoryPresets()) bank=bloom::factoryPresets();
+ std::atomic<int> selectedPreset{-1};
+ static bool presetControls(int i){
+   // Output and the bypassed amp/cab settings are independent of presets.
+   return i!=20&&i!=1&&i!=2&&i!=27&&i!=28&&i!=29;
+ }
+ bool matchesPreset(int index)const{
+   for(int i=0;i<bloom::count;++i)
+     if(presetControls(i)&&std::abs(values[i]->load()-bank[index].patch[i])>.00051f)
+       return false;
+   return true;
+ }
+ juce::String presetTitle()const{
+   const int index=selectedPreset.load();
+   if(index>=0)return juce::String(bank[index].name)+(matchesPreset(index)?"":" *");
+   // Older sessions do not store a preset name.
+   for(size_t i=0;i<bank.size();++i)
+     if(matchesPreset(int(i)))return bank[i].name;
+   return "Custom";
+ }
  State state{*this,nullptr,"BloomEP",layout()};
  bloom::Engine engine;
  juce::CriticalSection irLock;
@@ -102,6 +122,8 @@ public:
  void getStateInformation(juce::MemoryBlock& dest)override{
    if(auto xml=state.copyState().createXml()){
      const juce::ScopedLock lock(irLock);
+     const int index=selectedPreset.load();
+     if(index>=0)xml->setAttribute("factoryPreset",bank[index].name);
      xml->setAttribute("irData",stored.toBase64Encoding());
      xml->setAttribute("irTitle",label);
      copyXmlToBinary(*xml,dest);
@@ -115,18 +137,25 @@ public:
        if(encoded.isNotEmpty()&&!bytes.fromBase64Encoding(encoded))return;
        if(!install(std::move(bytes),xml->getStringAttribute("irTitle")))return;
        xml->removeAttribute("irData");xml->removeAttribute("irTitle");
+       const auto name=xml->getStringAttribute("factoryPreset");
+       xml->removeAttribute("factoryPreset");
+       int index=-1;
+       for(size_t i=0;i<bank.size();++i)
+         if(name==bank[i].name)index=int(i);
        auto tree=juce::ValueTree::fromXml(*xml);
        const auto id=bloom::params[bloom::tremPhase].id;
        if(!tree.getChildWithProperty("id",id).isValid())
          tree.appendChild(juce::ValueTree("PARAM",{{"id",id},{"value",0.f}}),nullptr);
        state.replaceState(tree);
+       selectedPreset.store(index);
      }
  }
 };
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter(){return new Piano();}
 
-class Panel final : public juce::AudioProcessorEditor {
+class Panel final : public juce::AudioProcessorEditor, private juce::Timer {
  using State=juce::AudioProcessorValueTreeState;
+ Piano& processorRef;
  State& state;
  juce::OwnedArray<juce::Label> labels;
  juce::OwnedArray<juce::Slider> sliders;
@@ -138,6 +167,13 @@ class Panel final : public juce::AudioProcessorEditor {
  std::vector<juce::Component*> routing, tone;
  bool editingTone=false;
 
+ juce::String displayedTitle;
+ void timerCallback()override{
+   const auto title=processorRef.presetTitle();
+   if(title==displayedTitle)return;
+   displayedTitle=title;
+   presets.setText(title,juce::dontSendNotification);
+ }
  void add(juce::Component& c,int x,int y,int w,int h){
    c.setBounds(x,y,w,h);
    (editingTone?tone:routing).push_back(&c);
@@ -171,21 +207,19 @@ class Panel final : public juce::AudioProcessorEditor {
    page.setButtonText(editingTone?"Modulation":"Tone");
  }
 public:
- explicit Panel(Piano& piano):AudioProcessorEditor(piano),state(piano.state){
+ explicit Panel(Piano& piano):AudioProcessorEditor(piano),processorRef(piano),state(piano.state){
    setSize(900,614);
    addAndMakeVisible(presets);
    presets.setBounds(292,12,152,28);
-   presets.setTextWhenNothingSelected("Load preset");
-   for(const auto& preset:bloom::factoryPresets())
+   presets.setName("Load preset");
+   for(const auto& preset:piano.bank)
      presets.addItem(preset.name,presets.getNumItems()+1);
    presets.onChange=[this]{
      const int index=presets.getSelectedItemIndex();
      if(index<0)return;
-     const auto patch=bloom::factoryPresets()[index].patch;
-     presets.setSelectedId(0,juce::dontSendNotification);
+     const auto& patch=processorRef.bank[index].patch;
      for(int i=0;i<bloom::count;++i){
-       // Preserve output and the bypassed amp/cab settings.
-       if(i==20||i==1||i==2||i==27||i==28||i==29)continue;
+       if(!Piano::presetControls(i))continue;
        auto* param=state.getParameter(bloom::params[i].id);
        const float value=param->convertTo0to1(patch[i]);
        if(param->getValue()==value)continue;
@@ -193,7 +227,11 @@ public:
        param->setValueNotifyingHost(value);
        param->endChangeGesture();
      }
+     processorRef.selectedPreset.store(index);
+     timerCallback();
    };
+   timerCallback();
+   startTimerHz(8);
    addAndMakeVisible(page);
    page.setBounds(765,12,115,28);
    page.onClick=[this]{editingTone=!editingTone;showPage();};
