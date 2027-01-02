@@ -21,13 +21,20 @@ Bloom EP for macOS 12以降（Apple Silicon / Intel）
    AU Instruments → NekotgataSounds → Bloom EP → Stereo を選びます。
    見つからない場合はプラグインマネージャで再スキャンしてください。
 
-警告が出たら
+初回読み込み時にmacOSの警告が出たら
+
 この配布版はアドホック署名のみで、Appleの公証を受けていません。
-開発元を確認できないという警告が出た場合は、入手元とファイルを確認し、
-信頼できる場合に限り「システム設定」→「プライバシーとセキュリティ」
-（macOS 12では「システム環境設定」→「セキュリティとプライバシー」→「一般」）
-で該当プラグインの許可ボタンが表示されていれば許可し、DAWを再起動して
-再スキャンしてください。環境によっては読み込めないことがあります。
+Bloom EPを初めて読み込むときに、開発元を確認できないという警告が出る場合があります。
+入手元とファイルの両方を信頼できる場合に限り、次の手順で許可してください。
+
+1. 警告画面で「完了」をクリックします。
+2. 「システム設定」→「プライバシーとセキュリティ」を開きます。
+   macOS 12では「システム環境設定」→「セキュリティとプライバシー」→「一般」を開きます。
+3. Bloom EPの「開く」をクリックし、確認画面で「このまま開く」を選びます。
+4. Logic Proを再起動し、プラグインマネージャでBloom EPを選んで再スキャンします。
+
+ボタンの表記はmacOSのバージョンによって異なる場合があります。
+環境によっては、許可しても読み込めない場合があります。
 
 削除するにはDAWを終了し、コピーしたファイルをゴミ箱へ移動します。
 配布元 https://github.com/Shinpeim/BloomEP/releases
@@ -58,15 +65,22 @@ Installation and updates
    AU Instruments → NekotgataSounds → Bloom EP → Stereo
    If you cannot find it, rescan it in Plug-in Manager.
 
-If macOS displays a warning
+If macOS displays a warning on first load
 
 This release has only an ad hoc signature. Apple has not notarized it.
-If macOS says it cannot verify the developer, check the download source
-and the file. Proceed only if you trust both. Go to System Settings →
-Privacy & Security (on macOS 12, System Preferences → Security & Privacy
-→ General). If a button appears to allow this plug-in, click it.
-Restart your DAW and rescan the plug-in. The plug-in may still fail to
-load on some systems.
+The first time you load Bloom EP, macOS may warn that it cannot verify
+the developer.
+Follow these steps only if you trust both the download source and the
+file.
+
+1. Click “Done” in the warning dialog.
+2. Go to System Settings → Privacy & Security. On macOS 12, go to System
+   Preferences → Security & Privacy → General.
+3. Click “Open” next to Bloom EP, then choose “Open Anyway” to confirm.
+4. Restart Logic Pro, select Bloom EP in Plug-in Manager, and rescan it.
+
+Button labels may vary by macOS version.
+Bloom EP may still fail to load on some systems.
 
 Uninstalling
 

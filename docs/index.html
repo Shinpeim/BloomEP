@@ -46,8 +46,15 @@
   </ol>
   <p>Logic Proでは、ソフトウェア音源トラックで AU Instruments → NekotgataSounds → Bloom EP → Stereo を選びます。見つからない場合はプラグインマネージャで再スキャンしてください。</p>
   <details>
-    <summary>開発元を確認できないという警告が出たら</summary>
-    <p>配布版はアドホック署名のみで、Appleの公証を受けていません。入手元とファイルを確認し、信頼できる場合に限り、システム設定の「プライバシーとセキュリティ」で該当プラグインの許可ボタンが表示されていれば許可します。macOS 12ではシステム環境設定の「セキュリティとプライバシー」内の「一般」を確認してください。DAWを再起動して再スキャンします。環境によっては読み込めない場合があります。</p>
+    <summary>初回読み込み時にmacOSの警告が出たら</summary>
+    <p>この配布版はアドホック署名のみで、Appleの公証を受けていません。Bloom EPを初めて読み込むときに、開発元を確認できないという警告が出る場合があります。入手元とファイルの両方を信頼できる場合に限り、次の手順で許可してください。</p>
+    <ol>
+      <li>警告画面で「完了」をクリックします。</li>
+      <li>「システム設定」→「プライバシーとセキュリティ」を開きます。macOS 12では「システム環境設定」→「セキュリティとプライバシー」→「一般」を開きます。</li>
+      <li>Bloom EPの「開く」をクリックし、確認画面で「このまま開く」を選びます。</li>
+      <li>Logic Proを再起動し、プラグインマネージャでBloom EPを選んで再スキャンします。</li>
+    </ol>
+    <p>ボタンの表記はmacOSのバージョンによって異なる場合があります。環境によっては、許可しても読み込めない場合があります。</p>
   </details>
   </section>
   <section id="en" lang="en" aria-label="English">
@@ -83,8 +90,15 @@
     </ol>
     <p>In Logic Pro, select AU Instruments → NekotgataSounds → Bloom EP → Stereo on a software instrument track. If you cannot find it, rescan it in Plug-in Manager.</p>
     <details>
-      <summary>If macOS says it cannot verify the developer</summary>
-      <p>This release has only an ad hoc signature. Apple has not notarized it. Check the download source and the file. Proceed only if you trust both. Go to System Settings → Privacy &amp; Security. On macOS 12, go to System Preferences → Security &amp; Privacy → General. If a button appears to allow this plug-in, click it. Restart your DAW and rescan the plug-in. The plug-in may still fail to load on some systems.</p>
+      <summary>If macOS displays a warning on first load</summary>
+      <p>This release has only an ad hoc signature. Apple has not notarized it. The first time you load Bloom EP, macOS may warn that it cannot verify the developer. Follow these steps only if you trust both the download source and the file.</p>
+      <ol>
+        <li>Click “Done” in the warning dialog.</li>
+        <li>Go to System Settings → Privacy &amp; Security. On macOS 12, go to System Preferences → Security &amp; Privacy → General.</li>
+        <li>Click “Open” next to Bloom EP, then choose “Open Anyway” to confirm.</li>
+        <li>Restart Logic Pro, select Bloom EP in Plug-in Manager, and rescan it.</li>
+      </ol>
+      <p>Button labels may vary by macOS version. Bloom EP may still fail to load on some systems.</p>
     </details>
     <a href="#ja" lang="ja">日本語</a>
   </section>
