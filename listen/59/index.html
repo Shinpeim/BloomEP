@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>モジュレーションの様子を可視化したいを聴き比べる · Bloom EP</title>
+<meta name="description" content="Bloom EP のモジュレーションの様子を可視化したいを、同じ演奏で切り替えながら試聴できます。">
+<link rel="stylesheet" href="../player-f89b10bb97d1.css">
+<script src="../player-7fa03abbffc9.js" defer></script>
+</head>
+<body>
+<header><a class="brand" href="../../"><svg viewBox="0 0 42 36" aria-hidden="true"><path d="M2 15v6m6-12v18M14 4v28M20 7v22M26 2v32M32 9v18m6-12v6" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>Bloom EP</a><a class="pr" href="https://github.com/Shinpeim/BloomEP/pull/59">GitHub で PR #59 を見る ↗</a></header>
+<main>
+<section class="hero">
+<div><small>LISTENING ROOM &nbsp; / &nbsp; 059</small>
+<h1>モジュレーションの様子を可視化したい</h1>
+<p>同じ演奏のまま A と B を切り替えて、音の重なりと余韻を聴き比べてください。</p></div>
+<svg class="art" viewBox="0 0 228 120" aria-hidden="true">
+<defs><pattern id="keys" width="96" height="54" patternUnits="userSpaceOnUse" y="66"><path d="M0 0v54M24 0v54M48 0v54M72 0v54" stroke="#efeee5" stroke-width="3"/><path d="M24 0v33M48 0v33M72 0v33" stroke="#efeee5" stroke-width="11"/></pattern></defs>
+<circle cx="116" cy="62" r="56" fill="#ff915d"/><g fill="none" stroke="#216956" stroke-width="1.6"><path d="M12 62Q57 -42 102 62T192 62"/><path d="M8 62Q57 -18 106 62T204 62"/><path d="M4 62Q57 6 110 62T216 62"/><path d="M0 62Q57 30 114 62T228 62"/></g><rect x="12" y="66" width="192" height="48" rx="3" fill="#142f2a"/><rect x="12" y="66" width="192" height="48" fill="url(#keys)"/></svg>
+</section>
+<section class="console" aria-label="比較プレーヤー" data-active="1">
+<div class="switch" role="group" aria-label="音源の切り替え">
+<button aria-pressed="false"><b>A</b><span>変更前<em>e98721c</em></span></button>
+<button aria-pressed="true"><b>B</b><span>変更後<em>222023e</em></span></button>
+</div>
+<div class="timeline">
+<canvas aria-hidden="true"></canvas><div id="shade"></div><div id="needle"></div>
+<input id="seek" aria-label="再生位置（秒）" type="range" min="0" max="24.0" value="0" step=".01">
+</div>
+<div class="ticks" aria-hidden="true"><span>0:00</span><span>0:06</span><span>0:12</span><span>0:18</span><span>0:24</span></div>
+<div class="transport">
+<button id="play" disabled aria-label="再生"><svg viewBox="0 0 24 24"><path d="M6 3 21 12 6 21Z"/></svg></button>
+<button id="back" aria-label="先頭に戻る" title="先頭に戻る"><svg viewBox="0 0 24 24"><path d="M5 4h2v16H5zm14 0L8 12l11 8z"/></svg></button>
+<output id="clock">0:00.0</output><span class="total">/ 0:24</span>
+<button id="loop" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m14 2 4 4-4 4M18 6H7q-4 0-4 5m7 11-4-4 4-4m-4 4h11q4 0 4-5" stroke="currentColor" stroke-width="2" fill="none"/></svg>ループ</button>
+</div>
+<div id="bounds" hidden><label>開始 <input id="start" type="number" min="0" max="23.9" value="0" step=".1"> 秒</label><label>終了 <input id="end" type="number" min=".1" max="24.0" value="24.0" step=".1"> 秒</label><button id="all">全区間</button></div>
+<div role="status" id="status">音源を読み込んでいます…</div>
+</section>
+<div class="section-title"><h2>聴きどころ</h2><span>選んだ区間を繰り返し再生</span></div>
+<div class="chapters">
+<button data-from="0.0" data-to="6.0"><time>0:00 – 0:06</time><strong>区間 1</strong></button>
+<button data-from="6.0" data-to="12.0"><time>0:06 – 0:12</time><strong>区間 2</strong></button>
+<button data-from="12.0" data-to="18.0"><time>0:12 – 0:18</time><strong>区間 3</strong></button>
+<button data-from="18.0" data-to="24.0"><time>0:18 – 0:24</time><strong>区間 4</strong></button>
+</div>
+<section class="decide" aria-labelledby="next">
+<h2 id="next">聴き終わったら</h2>
+<p>リポジトリ所有者が <a href="https://github.com/Shinpeim/BloomEP/pull/59#issuecomment-new">PR #59 のコメント欄 ↗</a> に、次のどれか1つを投稿してください。</p>
+<div class="choices"><div class="choice"><strong>採用する</strong><code>/approve</code><span>CI 成功後に Squash merge し、元の Issue を完了にします。他案も閉じます。</span><button aria-label="採用するのコマンドをコピー">コピー</button></div><div class="choice"><strong>修正を頼む</strong><code>/fix もう少し柔らかく</code><span>後半を希望の内容に書き換えてください。同じ PR を更新します。</span><button aria-label="修正を頼むのコマンドをコピー">コピー</button></div><div class="choice"><strong>見送る</strong><code>/reject</code><span>この PR を閉じます。全案を見送ると、元の Issue も不採用で閉じます。</span><button aria-label="見送るのコマンドをコピー">コピー</button></div></div>
+<p class="hint" role="status" id="copied">コピーだけでは実行されません。Factory の稼働中に、通常は約1分で受け付けます。</p>
+</section>
+<div class="versions">A · e98721c &nbsp; / &nbsp; B · 222023e</div>
+<footer><div><strong>WAV をダウンロード</strong><span>48 kHz · 16 bit · Stereo</span></div>
+<a download href="BloomEP-59-A-d17e491bc57d.wav">↓ A 変更前</a><a download href="BloomEP-59-B-d17e491bc57d.wav">↓ B 変更後</a></footer>
+</main>
+</body>
+</html>
