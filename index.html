@@ -8,6 +8,7 @@
   main { overflow-wrap: anywhere; }
   section { scroll-margin-top: 1rem; }
   section + section { margin-top: 2rem; border-top: 1px solid #888; }
+  audio { display: block; width: 100%; }
   summary { cursor: pointer; }
   .disclaimer { border-left: 3px solid #98630b; padding-left: 1rem; }
   .survey { margin: 2rem 0; padding: 1rem; background: #edf7f5; color: #123b36; border-radius: .75rem; }
@@ -32,7 +33,12 @@
   <nav aria-label="言語 / Language"><a href="#ja">日本語</a> · <a href="#en" lang="en">English</a></nav>
   <section id="ja" aria-label="日本語">
   <p>一般的なエレピでは、モジュレーションは鳴っている音全体にかかります。Bloom EP では、打鍵ごとに独立してかけられます。</p>
-  <p>たとえば、先に弾いた和音を左右に揺らしながら、あとから弾いた音だけを中央から鳴らせます。</p>
+
+  <h2 id="demo-ja">試聴｜揺れるコードと中央に響くメロディ</h2>
+  <p>コードを伸ばすと、左右の揺れがだんだん大きくなります。後から重なるメロディは、一音一音が短く、揺れ始める前に次の音へ移るので、中央にくっきりと響きます。</p>
+  <audio controls preload="none" src="bloomep.mp3" aria-labelledby="demo-ja">
+    <a href="bloomep.mp3">試聴音源を開く（MP3）</a>
+  </audio>
 
   <h2>ダウンロード（ベータ版）</h2>
   <p>macOS 12以降（Apple Silicon / Intel）対応。AUとVST3を同梱しています。Apple未公証です。</p>
@@ -82,7 +88,12 @@
   <section id="en" lang="en" aria-label="English">
     <h2>Bloom EP</h2>
     <p>Most electric pianos apply modulation to all sounding notes together. Bloom EP lets you modulate each note independently, starting with each keystroke.</p>
-    <p>For example, you can let a sustained chord drift from side to side while each new note starts in the center.</p>
+
+    <h2 id="demo-en">Listen to the chord widen around the melody</h2>
+    <p>Listen for the sustained chord swaying farther from side to side as it rings out. Each short note of the melody ends before its own movement builds, so the melody stays clear and centered.</p>
+    <audio controls preload="none" src="bloomep.mp3" aria-labelledby="demo-en">
+      <a href="bloomep.mp3">Open the audio demo (MP3)</a>
+    </audio>
 
     <h2>Download (beta)</h2>
     <p>For macOS 12 or later (Apple Silicon / Intel). Includes both AU and VST3. Apple has not notarized the plug-ins.</p>
