@@ -5,21 +5,32 @@
 <title>Bloom EP</title>
 <style>
   body { max-width: 44rem; margin: 2rem auto; padding: 0 1rem; font: 1rem/1.7 system-ui, sans-serif; }
-  code { overflow-wrap: anywhere; }
+  main { overflow-wrap: anywhere; }
+  section { scroll-margin-top: 1rem; }
+  section + section { margin-top: 2rem; border-top: 1px solid #888; }
   summary { cursor: pointer; }
+  .disclaimer { border-left: 3px solid #98630b; padding-left: 1rem; }
 </style>
 <main>
   <h1>Bloom EP</h1>
+  <nav aria-label="言語 / Language"><a href="#ja">日本語</a> · <a href="#en" lang="en">English</a></nav>
+  <section id="ja" aria-label="日本語">
   <p>一般的なエレピでは、モジュレーションは鳴っている音全体にかかります。Bloom EP では、打鍵ごとに独立してかけられます。</p>
   <p>たとえば、先に弾いた和音を左右に揺らしながら、あとから弾いた音だけを中央から鳴らせます。</p>
 
-  <h2>ダウンロード</h2>
+  <h2>ダウンロード（ベータ版）</h2>
   <p>macOS 12以降（Apple Silicon / Intel）対応。AUとVST3を同梱しています。Apple未公証です。</p>
+  <div class="disclaimer">
+    <p><strong>ご利用前の注意と免責事項</strong><br>
+    Bloom EPは開発中のベータ版です。DAWが予期せず終了することがあります。ご利用前に大切なプロジェクトをバックアップしてください。</p>
+    <p>法令で認められる範囲で、開発者は動作を保証せず、本ソフトウェアを利用した場合や利用できなかった場合に生じたデータ消失などの損害について責任を負いません。</p>
+  </div>
   <ul>
     <li><a href="https://github.com/Shinpeim/BloomEP/releases/latest/download/BloomEP-macOS.zip">BloomEP-macOS.zip（最新版）</a></li>
     <li><a href="https://github.com/Shinpeim/BloomEP/releases/latest">対応ソースとライセンス（AGPLv3、旧VST3 SDK部分はGPLv3）</a></li>
     <li><a href="https://github.com/Shinpeim/BloomEP/releases/latest/download/BloomEP-macOS.zip.sha256">SHA-256チェックサム</a></li>
     <li><a href="https://github.com/Shinpeim/BloomEP/releases">リリース一覧</a></li>
+    <li><a href="https://docs.google.com/forms/d/e/1FAIpQLSfXaIZ3xPRV6loN9ZoLHLBCWvB4XB3V2qlTtZX376TMDHhlHQ/viewform?usp=publish-editor">アンケートに回答する</a></li>
   </ul>
 
   <h2>インストール</h2>
@@ -36,8 +47,62 @@
   </ol>
   <p>Logic Proでは、ソフトウェア音源トラックで AU Instruments → NekotgataSounds → Bloom EP → Stereo を選びます。見つからない場合はプラグインマネージャで再スキャンしてください。</p>
   <details>
-    <summary>開発元を確認できないという警告が出たら</summary>
-    <p>配布版はアドホック署名のみで、Appleの公証を受けていません。入手元とファイルを確認し、信頼できる場合に限り、システム設定の「プライバシーとセキュリティ」で該当プラグインの許可ボタンが表示されていれば許可します。macOS 12ではシステム環境設定の「セキュリティとプライバシー」内の「一般」を確認してください。DAWを再起動して再スキャンします。環境によっては読み込めない場合があります。</p>
+    <summary>初回読み込み時にmacOSの警告が出たら</summary>
+    <p>この配布版はアドホック署名のみで、Appleの公証を受けていません。Bloom EPを初めて読み込むときに、開発元を確認できないという警告が出る場合があります。入手元とファイルの両方を信頼できる場合に限り、次の手順で許可してください。</p>
+    <ol>
+      <li>警告画面で「完了」をクリックします。</li>
+      <li>「システム設定」→「プライバシーとセキュリティ」を開きます。macOS 12では「システム環境設定」→「セキュリティとプライバシー」→「一般」を開きます。</li>
+      <li>Bloom EPの「開く」をクリックし、確認画面で「このまま開く」を選びます。</li>
+      <li>Logic Proを再起動し、プラグインマネージャでBloom EPを選んで再スキャンします。</li>
+    </ol>
+    <p>ボタンの表記はmacOSのバージョンによって異なる場合があります。環境によっては、許可しても読み込めない場合があります。</p>
   </details>
+  </section>
+  <section id="en" lang="en" aria-label="English">
+    <h2>Bloom EP</h2>
+    <p>Most electric pianos apply modulation to all sounding notes together. Bloom EP lets you modulate each note independently, starting with each keystroke.</p>
+    <p>For example, you can let a sustained chord drift from side to side while each new note starts in the center.</p>
+
+    <h2>Download (beta)</h2>
+    <p>For macOS 12 or later (Apple Silicon / Intel). Includes both AU and VST3. Apple has not notarized the plug-ins.</p>
+    <div class="disclaimer">
+      <p><strong>Beta warning and disclaimer</strong><br>
+      Bloom EP is in beta and may cause your DAW to crash. Back up important projects before using it.</p>
+      <p>To the extent permitted by law, the developer provides this software without warranty and accepts no liability for data loss or other damages arising from the use of this software or the inability to use it.</p>
+    </div>
+    <ul>
+      <li><a href="https://github.com/Shinpeim/BloomEP/releases/latest/download/BloomEP-macOS.zip">BloomEP-macOS.zip (latest)</a></li>
+      <li><a href="https://github.com/Shinpeim/BloomEP/releases/latest">Corresponding source and licenses (AGPLv3, GPLv3 for the older VST3 SDK)</a></li>
+      <li><a href="https://github.com/Shinpeim/BloomEP/releases/latest/download/BloomEP-macOS.zip.sha256">SHA-256 checksum</a></li>
+      <li><a href="https://github.com/Shinpeim/BloomEP/releases">All releases</a></li>
+      <li><a href="https://docs.google.com/forms/d/e/1FAIpQLSfXaIZ3xPRV6loN9ZoLHLBCWvB4XB3V2qlTtZX376TMDHhlHQ/viewform?usp=publish-editor">Take the survey</a></li>
+    </ul>
+
+    <h2>Installation</h2>
+    <ol>
+      <li>Quit your DAW and unzip the download.</li>
+      <li>In Finder, press Shift + Command + G and open the destination folder listed below for your format. Create the folder if it does not exist.</li>
+      <li>Copy each plug-in you need to its destination. Logic Pro only needs the AU version.
+        <ul>
+          <li>AU — <code>Bloom EP.component</code><br><code>~/Library/Audio/Plug-Ins/Components/</code></li>
+          <li>VST3 — <code>Bloom EP.vst3</code><br><code>~/Library/Audio/Plug-Ins/VST3/</code></li>
+        </ul>
+      </li>
+      <li>Start your DAW.</li>
+    </ol>
+    <p>In Logic Pro, select AU Instruments → NekotgataSounds → Bloom EP → Stereo on a software instrument track. If you cannot find it, rescan it in Plug-in Manager.</p>
+    <details>
+      <summary>If macOS displays a warning on first load</summary>
+      <p>This release has only an ad hoc signature. Apple has not notarized it. The first time you load Bloom EP, macOS may warn that it cannot verify the developer. Follow these steps only if you trust both the download source and the file.</p>
+      <ol>
+        <li>Click “Done” in the warning dialog.</li>
+        <li>Go to System Settings → Privacy &amp; Security. On macOS 12, go to System Preferences → Security &amp; Privacy → General.</li>
+        <li>Click “Open” next to Bloom EP, then choose “Open Anyway” to confirm.</li>
+        <li>Restart Logic Pro, select Bloom EP in Plug-in Manager, and rescan it.</li>
+      </ol>
+      <p>Button labels may vary by macOS version. Bloom EP may still fail to load on some systems.</p>
+    </details>
+    <a href="#ja" lang="ja">日本語</a>
+  </section>
 </main>
 </html>
