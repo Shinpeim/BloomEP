@@ -189,6 +189,7 @@ void restorePresetState(State& state,Selection& selected,const Bank& bank,Tree t
  // Early builds bypassed the amp even when the saved Mix was nonzero.
  if(legacy)supply(28,0,true);
  for(int i:{tremPhase,tremSync})supply(i,params[i].init,false);
+ for(int r=0;r<slots;++r)supply(routeEnabled+r,1,false);
  state.replaceState(tree);
  selected.store(presetIndex(bank,name));
 }

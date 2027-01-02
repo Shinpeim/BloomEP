@@ -14,6 +14,7 @@ constexpr int slots=6;
 constexpr int matrixEnd=matrix+4*slots;
 constexpr int tremPhase=matrixEnd;
 constexpr int tremSync=tremPhase+1;
+constexpr int routeEnabled=tremSync+1;
 struct Param { const char* id; const char* name; float lo,hi,init; Choice type=continuous; };
 constexpr Param params[]={
  {"bell","Tine",0,1,.56},{"drive","Amp Drive",1,9,3},{"cab","Amp Treble Hz",1300,10000,5200},
@@ -54,11 +55,17 @@ constexpr Param params[]={
  {"amt6","6 Amount",-1,1,0},{"via6","6 Scale by",0,2,0,via},
  {"tremPhase","Trem Phase (deg)",0,180,0},
  {"tremSync","Trem Sync",0,1,0,syncMode},
+ {"routeEnabled1","Route 1 On",0,1,1},
+ {"routeEnabled2","Route 2 On",0,1,1},
+ {"routeEnabled3","Route 3 On",0,1,1},
+ {"routeEnabled4","Route 4 On",0,1,1},
+ {"routeEnabled5","Route 5 On",0,1,1},
+ {"routeEnabled6","Route 6 On",0,1,1},
 };
 constexpr int count=sizeof(params)/sizeof(Param);
 using Patch=std::array<float,count>;
 inline Patch initial(){Patch p{};for(int i=0;i<count;++i)p[i]=params[i].init;return p;}
-static_assert(count==tremSync+1);
+static_assert(count==routeEnabled+slots);
 struct Voice {
  double offset[2]{};
  float randomValue=0,env2=0,releaseLevel2=0;
@@ -223,7 +230,9 @@ struct Engine {
                       v.vel,std::clamp((v.key-60)/36.f,-1.f,1.f),v.randomValue};
      float scale[]={1,v.env,v.env2};
      float sum[6]{};
-     for(int i=matrix;i<matrixEnd;i+=4){
+     for(int r=0;r<slots;++r){
+       if(target[routeEnabled+r]<.5f)continue;
+       const int i=matrix+4*r;
        int src=int(target[i]);
        if(src)sum[int(target[i+1])]+=sources[src]*p[i+2]*scale[int(target[i+3])];
      }

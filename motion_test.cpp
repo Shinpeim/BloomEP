@@ -1,7 +1,42 @@
 #include "Engine.h"
 #include <cassert>
 using namespace bloom;
+static void testRouteSwitches(){
+ for(int row=0;row<slots;++row){
+   Engine e;
+   auto& p=e.target;
+   p[28]=0;
+   p[3]=.002f;p[5]=1;
+   // Two velocity routes share Pan. Only the selected one is scaled by ENV 1.
+   const int a=matrix+4*row,b=matrix+4*((row+1)%slots);
+   p[a]=p[b]=5;p[a+1]=p[b+1]=5;
+   p[a+2]=.75f;p[a+3]=1;p[b+2]=-.25f;
+   const auto original=p;
+   e.prepare(48000);
+   e.on(60,.8f);
+   const auto& v=e.voices[0];
+   auto settle=[&](float expected){
+     for(int i=0;i<1800;++i){
+       const float last=v.delta[5];
+       e.tick();
+       assert(std::abs(v.delta[5]-last)<.007f);
+     }
+     assert(std::abs(v.delta[5]-expected)<1e-5f);
+     assert(v.key==60&&v.stage!=3);
+   };
+   settle(.4f);
+   for(bool pedal:{false,true}){
+     if(pedal){e.sustain(true);e.off(60);}
+     p[routeEnabled+row]=0;
+     settle(-.2f);
+     p[routeEnabled+row]=1;
+     settle(.4f);
+     assert(p==original);
+   }
+ }
+}
 int main(){
+ testRouteSwitches();
  // Stereo tremolo changes modulation phase, never audio polarity.
  for(int degrees:{0,90,180}){
    Engine dry,wet;
