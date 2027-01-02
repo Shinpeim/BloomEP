@@ -127,14 +127,12 @@ class Panel final : public juce::AudioProcessorEditor, private juce::Timer {
  juce::OwnedArray<State::ButtonAttachment> routeLinks;
  juce::ComboBox presets;
  juce::TextButton page{"Tone"};
- juce::TextButton inlineView{"Inline"},focusView{"Focus"};
- bool focused=false;
  std::vector<juce::Component*> routing, tone;
  bool editingTone=false;
 
  bloom::Patch displayed{};
  bloom::preview::Timeline timeline{bloom::initial()};
- std::array<bloom::preview::Sample,1025> samples{};
+ std::vector<bloom::preview::Point> samples;
  float sumRange=1;
  static juce::Colour routeColour(int r){
    constexpr juce::uint32 colours[]={0xff72dfc0,0xffffbe68,0xff88baff,
@@ -148,13 +146,10 @@ class Panel final : public juce::AudioProcessorEditor, private juce::Timer {
    if(next==displayed)return;
    displayed=next;
    timeline=bloom::preview::Timeline(next);
+   bloom::preview::buildTrace(next,timeline,samples);
    sumRange=1;
-   for(size_t k=0;k<samples.size();++k){
-     const float time=timeline.duration*float(k)/float(samples.size()-1);
-     samples[k]=bloom::preview::sample(next,time,timeline.gate);
-     for(float v:samples[k].sum)sumRange=std::max(sumRange,std::ceil(std::abs(v)));
-   }
-   if(focused){repaint(0,50,getWidth(),getHeight()-50);return;}
+   for(const auto& point:samples)
+     for(float v:point.value.sum)sumRange=std::max(sumRange,std::ceil(std::abs(v)));
    repaint(896,50,224,400);
    repaint(0,444,getWidth(),32);
    repaint(0,590,getWidth(),140);
@@ -174,15 +169,15 @@ class Panel final : public juce::AudioProcessorEditor, private juce::Timer {
    auto trace=[&](Box box,juce::Colour colour,float thickness,auto value){
      juce::Path path;
      for(size_t k=0;k<samples.size();++k){
-       const float x=box.getX()+box.getWidth()*float(k)/float(samples.size()-1);
-       const float y=box.getCentreY()-value(samples[k])*box.getHeight()*.5f;
+       const float x=box.getX()+box.getWidth()*samples[k].time/timeline.duration;
+       const float y=box.getCentreY()-value(samples[k].value)*box.getHeight()*.5f;
        if(k==0)path.startNewSubPath(x,y);else path.lineTo(x,y);
      }
      g.setColour(colour);
      g.strokePath(path,juce::PathStrokeType(thickness,juce::PathStrokeType::curved));
    };
    g.setFont(13.f);
-   if(!focused)for(int i=0;i<4;++i){
+   for(int i=0;i<4;++i){
      const int y=i<2?82+34*i:149+25*(i-2);
      const Box box(907,float(y+2),i<2?188.f:154.f,20);
      grid(box,i<2);
@@ -192,27 +187,9 @@ class Panel final : public juce::AudioProcessorEditor, private juce::Timer {
      if(i>=2)g.drawText("LFO "+juce::String(i-1),1066,y,50,24,juce::Justification::centred);
    }
    const char* names[]={"Trem Depth","Trem Rate","Chorus Mix","Chorus Rate","Chorus Depth","Pan"};
-   const char* sources[]={"Off","ENV 1","ENV 2","LFO 1","LFO 2","Velocity","Key","Random"};
-   if(focused){
-     g.setColour(juce::Colour(0xff83e0c6));
-     g.drawText("ROUTES    /    Individual contributions    +/- 1",24,424,1070,24,juce::Justification::centredLeft);
-   }
    for(int r=0;r<bloom::slots;++r){
-     const int i=bloom::matrix+4*r;
      const bool active=bloom::preview::active(displayed,r);
-     const int x=24+364*(r%3),y=452+122*(r/3);
-     const Box box=focused?Box(float(x),float(y+29),338,78):Box(907,float(242+34*r),188,22);
-     if(focused){
-       const float amount=displayed[i+2];
-       const int scale=int(displayed[i+3]);
-       auto caption=juce::String(r+1)+"    "+sources[int(displayed[i])]+"   "
-                    +(amount>0?"+":"")+juce::String(amount,3);
-       if(scale)caption+=" x ENV "+juce::String(scale);
-       caption+="   >   "+juce::String(names[int(displayed[i+1])]);
-       if(!active)caption+="   [OFF]";
-       g.setColour(routeColour(r).withAlpha(active?1.f:.65f));
-       g.drawText(caption,x,y,338,22,juce::Justification::centredLeft);
-     }
+     const Box box(907,float(242+34*r),188,22);
      grid(box);
      trace(box,routeColour(r).withAlpha(active?1.f:.25f),1.6f,
            [r](const auto& s){return s.contribution[r];});
@@ -220,14 +197,14 @@ class Panel final : public juce::AudioProcessorEditor, private juce::Timer {
    g.setColour(juce::Colour(0xffd6dfe5));
    g.drawText("Preview   0 - "+juce::String(timeline.duration,2)+" s     |     Key up (gold)  "+
               juce::String(timeline.gate,2)+" s     |     MIDI 78    Vel 0.80    Random +0.65    Fixed phase examples",
-              24,focused?54:446,1070,24,juce::Justification::centredLeft);
+              24,446,1070,24,juce::Justification::centredLeft);
    g.setColour(juce::Colours::white);
    g.drawText("MATRIX SUM    White = total    /    Colour = route    /    Normalised before limits    +/- "+
-              juce::String(int(sumRange)),24,focused?80:591,1070,24,juce::Justification::centredLeft);
+              juce::String(int(sumRange)),24,591,1070,24,juce::Justification::centredLeft);
    for(int d=0;d<6;++d){
-     const int x=focused?24+364*(d%3):24+d*182;
-     const int y=focused?109+156*(d/3):615;
-     const Box box=focused?Box(float(x),float(y+29),338,111):Box(float(x),657,160,54);
+     const int x=24+d*182;
+     const int y=615;
+     const Box box(float(x),657,160,54);
      grid(box);
      g.setColour(juce::Colour(0xffd6dfe5));
      g.drawText(names[d],x,y,160,19,juce::Justification::centredLeft);
@@ -235,7 +212,7 @@ class Panel final : public juce::AudioProcessorEditor, private juce::Timer {
        const int i=bloom::matrix+4*r;
        if(!bloom::preview::active(displayed,r)||int(displayed[i+1])!=d)continue;
        g.setColour(routeColour(r));
-       g.drawText(juce::String(r+1),x+(focused?194:0)+24*r,focused?y:633,18,18,juce::Justification::centred);
+       g.drawText(juce::String(r+1),x+24*r,633,18,18,juce::Justification::centred);
        trace(box,routeColour(r),2.8f,[this,r](const auto& s){return s.contribution[r]/sumRange;});
      }
      trace(box,juce::Colours::white,1.35f,[this,d](const auto& s){return s.sum[d]/sumRange;});
@@ -303,11 +280,7 @@ class Panel final : public juce::AudioProcessorEditor, private juce::Timer {
  }
  void showPage(){
    refreshPreview();
-   inlineView.setVisible(!editingTone);
-   focusView.setVisible(!editingTone);
-   inlineView.setToggleState(!focused,juce::dontSendNotification);
-   focusView.setToggleState(focused,juce::dontSendNotification);
-   for(auto* c:routing)c->setVisible(!editingTone&&!focused);
+   for(auto* c:routing)c->setVisible(!editingTone);
    for(auto* c:tone)c->setVisible(editingTone);
    repaint();
    page.setButtonText(editingTone?"Modulation":"Tone");
@@ -331,15 +304,6 @@ public:
    addAndMakeVisible(page);
    page.setBounds(765,12,115,28);
    page.onClick=[this]{editingTone=!editingTone;showPage();};
-   for(auto* button:{&inlineView,&focusView}){
-     addAndMakeVisible(*button);
-     button->setColour(juce::TextButton::buttonOnColourId,juce::Colour(0xff83e0c6));
-     button->setColour(juce::TextButton::textColourOnId,juce::Colour(0xff172126));
-   }
-   inlineView.setBounds(902,12,96,28);
-   focusView.setBounds(1002,12,96,28);
-   inlineView.onClick=[this]{focused=false;showPage();};
-   focusView.onClick=[this]{focused=true;showPage();};
    label("Output dB",455,14,85);control(20,540,13,200);
    const char* stages[]={"Attack","Decay","Sustain","Release"};
    for(int j=0;j<4;++j)label(stages[j],102+j*196,55,190);
@@ -415,8 +379,7 @@ public:
    g.fillRect(0,0,getWidth(),50);
    if(editingTone)g.fillRect(454,68,2,502);
    else{
-     if(focused)g.fillRect(0,417,getWidth(),2);
-     else for(int y:{201,475,588})g.fillRect(0,y,getWidth(),2);
+     for(int y:{201,475,588})g.fillRect(0,y,getWidth(),2);
      drawPreview(g);
    }
    g.setColour(juce::Colours::white);g.setFont(18.f);

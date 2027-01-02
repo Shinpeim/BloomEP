@@ -92,9 +92,63 @@ static void testPreview(){
  p[mode1]=0;p[mode2]=2;
  near(at(0).shape[2],float(std::sin(tau*.37*.5)));
  near(at(0).shape[3],float(std::sin(tau*.69)));
+ // Keep individual traces intact when the combined trace exceeds +/-1.
+ for(int r=0;r<slots;++r){
+   const int i=matrix+4*r;
+   p[i]=5;p[i+1]=5;p[i+2]=1;p[i+3]=1;
+ }
+ const auto peak=at(1);
+ for(float v:peak.contribution)near(v,.8f);
+ near(peak.sum[5],4.8f);
+ near(at(clock.gate+.5f).sum[5],1.2f);
+ p[matrix+2]=-1;
+ near(at(1).sum[5],3.2f);
+ p[routeEnabled]=0;
+ near(at(1).sum[5],4.f);
+}
+static void testShortEnvelopeTrace(){
+ auto p=initial();
+ p[3]=.002f;p[4]=.01f;p[5]=.25f;p[6]=.01f;
+ p[attack2]=4;p[decay2]=4;p[sustain2]=.5f;p[release2]=2;
+ // ENV 1 and velocity scaled by ENV 1 both feed Pan, as does ENV 2.
+ p[matrix]=1;p[matrix+1]=5;p[matrix+2]=1;
+ p[matrix+4]=5;p[matrix+5]=5;p[matrix+6]=-.5f;p[matrix+7]=1;
+ p[matrix+8]=2;p[matrix+9]=5;p[matrix+10]=.25f;
+ const preview::Timeline clock(p);
+ std::vector<preview::Point> trace;
+ preview::buildTrace(p,clock,trace);
+ assert(!trace.empty() && trace.front().time==0 && trace.back().time==10.5f);
+ float peak=0;
+ for(size_t i=1;i<trace.size();++i){
+   assert(trace[i-1].time<trace[i].time);
+   peak=std::max(peak,trace[i].value.sum[5]);
+ }
+ auto near=[](float a,float b){assert(std::abs(a-b)<1e-5f);};
+ auto check=[&](float time,float first,float second){
+   const auto it=std::find_if(trace.begin(),trace.end(),
+       [time](const auto& point){return point.time==time;});
+   assert(it!=trace.end());
+   const auto& s=it->value;
+   near(s.shape[0],first);
+   near(s.shape[1],second);
+   near(s.contribution[0],first);
+   near(s.contribution[1],-.4f*first);
+   near(s.contribution[2],.25f*second);
+   near(s.sum[5],.6f*first+.25f*second);
+ };
+ check(0,0,0);
+ check(.002f,1,.0005f);
+ near(peak,.600125f);
+ check(p[3]+p[4],.25f,.003f);
+ check(4,.25f,1);
+ check(8,.25f,.5f);
+ check(8.5f,.25f,.5f);
+ check(clock.gate+p[6],0,.4975f);
+ check(10.5f,0,0);
 }
 int main(){
  testPreview();
+ testShortEnvelopeTrace();
  testRouteSwitches();
  // Stereo tremolo changes modulation phase, never audio polarity.
  for(int degrees:{0,90,180}){

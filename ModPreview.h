@@ -15,6 +15,7 @@ struct Timeline {
 inline float envelope(const Patch& p,int i,float t,float gate){
  if(t<p[i])return t/p[i];
  if(t<p[i]+p[i+1])return 1-(1-p[i+2])*(t-p[i])/p[i+1];
+ if(t>=gate+p[i+3])return 0;
  return p[i+2]*std::clamp(1-(t-gate)/p[i+3],0.f,1.f);
 }
 
@@ -51,5 +52,32 @@ inline Sample sample(const Patch& p,float t,float gate){
    s.sum[int(p[i+1])]+=s.contribution[r];
  }
  return s;
+}
+
+struct Point {
+ float time;
+ Sample value;
+};
+
+// Split at both envelopes' corners before sampling the curves between them.
+// Even a sub-pixel attack has an exact peak shared by every trace.
+inline void buildTrace(const Patch& p,const Timeline& clock,std::vector<Point>& points){
+ std::array<float,9> edges{0,p[3],p[3]+p[4],p[attack2],p[attack2]+p[decay2],
+                           clock.gate,clock.gate+p[6],clock.gate+p[release2],clock.duration};
+ std::sort(edges.begin(),edges.end());
+ points.clear();
+ points.reserve(1025+8*(edges.size()-1));
+ auto append=[&](float t){points.push_back({t,sample(p,t,clock.gate)});};
+ append(0);
+ for(size_t i=1;i<edges.size();++i){
+   const float a=edges[i-1],b=edges[i];
+   if(a==b)continue;
+   const int steps=std::max(8,int(std::ceil(1024.f*(b-a)/clock.duration)));
+   for(int k=1;k<steps;++k){
+     const float t=a+(b-a)*float(k)/float(steps);
+     if(t>points.back().time && t<b)append(t);
+   }
+   append(b);
+ }
 }
 }
