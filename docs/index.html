@@ -10,6 +10,22 @@
   section + section { margin-top: 2rem; border-top: 1px solid #888; }
   summary { cursor: pointer; }
   .disclaimer { border-left: 3px solid #98630b; padding-left: 1rem; }
+  .survey { margin: 2rem 0; padding: 1rem; background: #edf7f5; color: #123b36; border-radius: .75rem; }
+  .survey h2 { margin: 0; line-height: 1.4; }
+  .survey a {
+    display: inline-block;
+    padding: .75rem 1.25rem;
+    border-radius: .5rem;
+    background: #006556;
+    color: white;
+    font-weight: bold;
+    text-align: center;
+    text-decoration: none;
+  }
+  .survey a:hover, .survey a:focus-visible { background: #00483d; text-decoration: underline; }
+  @media (max-width: 30rem) {
+    .survey a { display: block; }
+  }
 </style>
 <main>
   <h1>Bloom EP</h1>
@@ -30,8 +46,13 @@
     <li><a href="https://github.com/Shinpeim/BloomEP/releases/latest">対応ソースとライセンス（AGPLv3、旧VST3 SDK部分はGPLv3）</a></li>
     <li><a href="https://github.com/Shinpeim/BloomEP/releases/latest/download/BloomEP-macOS.zip.sha256">SHA-256チェックサム</a></li>
     <li><a href="https://github.com/Shinpeim/BloomEP/releases">リリース一覧</a></li>
-    <li><a href="https://docs.google.com/forms/d/e/1FAIpQLSfXaIZ3xPRV6loN9ZoLHLBCWvB4XB3V2qlTtZX376TMDHhlHQ/viewform?usp=publish-editor">アンケートに回答する</a></li>
   </ul>
+
+  <section class="survey">
+    <h2>アンケートにご協力ください</h2>
+    <p>よかったら、Bloom EPを実際に弾いてみて、音色や弾き心地についてのご感想をお聞かせください。今後の開発の参考にさせていただきます。</p>
+    <a href="https://docs.google.com/forms/d/e/1FAIpQLSfXaIZ3xPRV6loN9ZoLHLBCWvB4XB3V2qlTtZX376TMDHhlHQ/viewform?usp=publish-editor">アンケートに回答する</a>
+  </section>
 
   <h2>インストール</h2>
   <ol>
@@ -75,8 +96,13 @@
       <li><a href="https://github.com/Shinpeim/BloomEP/releases/latest">Corresponding source and licenses (AGPLv3, GPLv3 for the older VST3 SDK)</a></li>
       <li><a href="https://github.com/Shinpeim/BloomEP/releases/latest/download/BloomEP-macOS.zip.sha256">SHA-256 checksum</a></li>
       <li><a href="https://github.com/Shinpeim/BloomEP/releases">All releases</a></li>
-      <li><a href="https://docs.google.com/forms/d/e/1FAIpQLSfXaIZ3xPRV6loN9ZoLHLBCWvB4XB3V2qlTtZX376TMDHhlHQ/viewform?usp=publish-editor">Take the survey</a></li>
     </ul>
+
+    <section class="survey">
+      <h2>Please take our survey</h2>
+      <p>After you’ve tried Bloom EP, we’d love to hear what you think of its sound and how it feels to play. Your feedback will help guide future development.</p>
+      <a href="https://docs.google.com/forms/d/e/1FAIpQLSfXaIZ3xPRV6loN9ZoLHLBCWvB4XB3V2qlTtZX376TMDHhlHQ/viewform?usp=publish-editor">Take the survey</a>
+    </section>
 
     <h2>Installation</h2>
     <ol>
