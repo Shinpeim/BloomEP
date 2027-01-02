@@ -1,6 +1,7 @@
 #include "Presets.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "Engine.h"
+#include "ModPreview.h"
 class Piano final : public juce::AudioProcessor {
  using State=juce::AudioProcessorValueTreeState;
  static State::ParameterLayout layout(){
@@ -129,8 +130,98 @@ class Panel final : public juce::AudioProcessorEditor, private juce::Timer {
  std::vector<juce::Component*> routing, tone;
  bool editingTone=false;
 
+ bloom::Patch displayed{};
+ bloom::preview::Timeline timeline{bloom::initial()};
+ std::vector<bloom::preview::Point> samples;
+ float sumRange=1;
+ static juce::Colour routeColour(int r){
+   constexpr juce::uint32 colours[]={0xff72dfc0,0xffffbe68,0xff88baff,
+                                    0xfff88eac,0xffc5a1ff,0xffc7de70};
+   return juce::Colour(colours[r]);
+ }
+ void refreshPreview(){
+   if(editingTone)return;
+   bloom::Patch next{};
+   for(int i=0;i<bloom::count;++i)next[i]=processorRef.values[i]->load();
+   if(next==displayed)return;
+   displayed=next;
+   timeline=bloom::preview::Timeline(next);
+   bloom::preview::buildTrace(next,timeline,samples);
+   sumRange=1;
+   for(const auto& point:samples)
+     for(float v:point.value.sum)sumRange=std::max(sumRange,std::ceil(std::abs(v)));
+   repaint(896,50,224,400);
+   repaint(0,444,getWidth(),32);
+   repaint(0,590,getWidth(),140);
+ }
+ void drawPreview(juce::Graphics& g){
+   using Box=juce::Rectangle<float>;
+   auto grid=[&](Box box,bool env=false){
+     g.setColour(juce::Colour(0xff0e181e));
+     g.fillRoundedRectangle(box.expanded(4,2),4);
+     g.setColour(juce::Colour(0xff41535c));
+     const float zero=env?box.getBottom():box.getCentreY();
+     g.drawLine(box.getX(),zero,box.getRight(),zero);
+     const float keyUp=box.getX()+box.getWidth()*timeline.gate/timeline.duration;
+     g.setColour(juce::Colour(0xff9b7951));
+     g.drawLine(keyUp,box.getY(),keyUp,box.getBottom());
+   };
+   auto trace=[&](Box box,juce::Colour colour,float thickness,auto value){
+     juce::Path path;
+     for(size_t k=0;k<samples.size();++k){
+       const float x=box.getX()+box.getWidth()*samples[k].time/timeline.duration;
+       const float y=box.getCentreY()-value(samples[k].value)*box.getHeight()*.5f;
+       if(k==0)path.startNewSubPath(x,y);else path.lineTo(x,y);
+     }
+     g.setColour(colour);
+     g.strokePath(path,juce::PathStrokeType(thickness,juce::PathStrokeType::curved));
+   };
+   g.setFont(13.f);
+   for(int i=0;i<4;++i){
+     const int y=i<2?82+34*i:149+25*(i-2);
+     const Box box(907,float(y+2),i<2?188.f:154.f,20);
+     grid(box,i<2);
+     trace(box,juce::Colour(0xff83e0c6),1.5f,[i](const auto& s){
+       return i<2?2*s.shape[i]-1:s.shape[i];
+     });
+     if(i>=2)g.drawText("LFO "+juce::String(i-1),1066,y,50,24,juce::Justification::centred);
+   }
+   const char* names[]={"Trem Depth","Trem Rate","Chorus Mix","Chorus Rate","Chorus Depth","Pan"};
+   for(int r=0;r<bloom::slots;++r){
+     const bool active=bloom::preview::active(displayed,r);
+     const Box box(907,float(242+34*r),188,22);
+     grid(box);
+     trace(box,routeColour(r).withAlpha(active?1.f:.25f),1.6f,
+           [r](const auto& s){return s.contribution[r];});
+   }
+   g.setColour(juce::Colour(0xffd6dfe5));
+   g.drawText("Preview   0 - "+juce::String(timeline.duration,2)+" s     |     Key up (gold)  "+
+              juce::String(timeline.gate,2)+" s     |     MIDI 78    Vel 0.80    Random +0.65    Fixed phase examples",
+              24,446,1070,24,juce::Justification::centredLeft);
+   g.setColour(juce::Colours::white);
+   g.drawText("MATRIX SUM    White = total    /    Colour = route    /    Normalised before limits    +/- "+
+              juce::String(int(sumRange)),24,591,1070,24,juce::Justification::centredLeft);
+   for(int d=0;d<6;++d){
+     const int x=24+d*182;
+     const int y=615;
+     const Box box(float(x),657,160,54);
+     grid(box);
+     g.setColour(juce::Colour(0xffd6dfe5));
+     g.drawText(names[d],x,y,160,19,juce::Justification::centredLeft);
+     for(int r=0;r<bloom::slots;++r){
+       const int i=bloom::matrix+4*r;
+       if(!bloom::preview::active(displayed,r)||int(displayed[i+1])!=d)continue;
+       g.setColour(routeColour(r));
+       g.drawText(juce::String(r+1),x+24*r,633,18,18,juce::Justification::centred);
+       trace(box,routeColour(r),2.8f,[this,r](const auto& s){return s.contribution[r]/sumRange;});
+     }
+     trace(box,juce::Colours::white,1.35f,[this,d](const auto& s){return s.sum[d]/sumRange;});
+   }
+ }
+
  juce::String displayedTitle;
  void timerCallback()override{
+   refreshPreview();
    const auto title=processorRef.presetTitle();
    if(title==displayedTitle)return;
    displayedTitle=title;
@@ -188,6 +279,7 @@ class Panel final : public juce::AudioProcessorEditor, private juce::Timer {
    }
  }
  void showPage(){
+   refreshPreview();
    for(auto* c:routing)c->setVisible(!editingTone);
    for(auto* c:tone)c->setVisible(editingTone);
    repaint();
@@ -195,7 +287,7 @@ class Panel final : public juce::AudioProcessorEditor, private juce::Timer {
  }
 public:
  explicit Panel(Piano& piano):AudioProcessorEditor(piano),processorRef(piano),state(piano.state){
-   setSize(900,614);
+   setSize(1120,730);
    addAndMakeVisible(presets);
    presets.setBounds(292,12,152,28);
    presets.setName("Load preset");
@@ -208,7 +300,7 @@ public:
      timerCallback();
    };
    timerCallback();
-   startTimerHz(8);
+   startTimerHz(30);
    addAndMakeVisible(page);
    page.setBounds(765,12,115,28);
    page.onClick=[this]{editingTone=!editingTone;showPage();};
@@ -224,6 +316,8 @@ public:
      label("Hz",x+62,164,30);control(n?bloom::speed2:7,x+92,164,150);
      label("Phase",x+248,164,56);control(n?bloom::mode2:bloom::mode1,x+306,164,120);
    }
+   label("ENV   0 ... 1",902,55,190,true);
+   label("Route   -1 ... +1",902,211,190,true);
    label("ROUTES",20,211,90,true);
    int left[]={98,292,490,714},width[]={176,180,206,164};
    const char* names[]={"Source","Destination","Amount (-1 ... +1)","Scale by"};
@@ -231,6 +325,7 @@ public:
    for(int r=0;r<bloom::slots;++r){
      int y=240+34*r;
      label(juce::String(r+1),18,y,24,true);
+     labels.getLast()->setColour(juce::Label::textColourId,routeColour(r));
      const auto& q=bloom::params[bloom::routeEnabled+r];
      auto* button=routeButtons.add(new juce::TextButton("OFF"));
      button->setName(q.name);
@@ -246,7 +341,6 @@ public:
      routeLinks.add(new State::ButtonAttachment(state,q.id,*button));
      for(int j=0;j<4;++j)control(bloom::matrix+4*r+j,left[j],y,width[j]);
    }
-   label("Try   LFO 2   >   Pan      Amount +0.90      Scale by ENV 1     /     Hold a chord to hear the stereo movement grow.",20,446,860);
    label("BASE VALUES",20,481,180,true);
    label(bloom::params[bloom::tremSync].name,308,481,134);
    control(bloom::tremSync,442,481,148);
@@ -284,7 +378,10 @@ public:
    g.setColour(juce::Colour(0xff26353c));
    g.fillRect(0,0,getWidth(),50);
    if(editingTone)g.fillRect(454,68,2,502);
-   else for(int y:{201,475})g.fillRect(0,y,getWidth(),2);
+   else{
+     for(int y:{201,475,588})g.fillRect(0,y,getWidth(),2);
+     drawPreview(g);
+   }
    g.setColour(juce::Colours::white);g.setFont(18.f);
    g.drawText("Bloom EP    /    NekotgataSounds",24,0,264,50,juce::Justification::centredLeft);
  }
