@@ -279,23 +279,25 @@ static void testPresetState(){
  assert(std::string_view(params[tremSync].id)=="tremSync"&&params[tremSync].init==0);
  const auto bank=factoryPresets();
  const char* names[]={"Original","Surge Rich","Velvet","Crystal","Pillow","Ice Bell",
-                      "Reverse Pickup","Trem Bell","Trem Classic","Trem Warm"};
+                      "Reverse Pickup","Trem Bell","Trem Classic","Trem Warm","Bloom"};
+ static_assert(std::size(names)==bank.size());
  assert(presetIndex(bank,"Original Dry")==0&&presetIndex(bank,"Custom")==-1);
- for(int n=0;n<10;++n){
+ for(int n=0;n<int(bank.size());++n){
    const int index=presetIndex(bank,names[n]);
    assert(index==n);
    const auto& patch=bank[index].patch;
-   assert(patch[tremSync]==(n>=7));
+   const bool shared=n>=7&&n<=9;
+   assert(patch[tremSync]==shared);
    TestState state;
    std::atomic<int> selected{-1};
-   const int opposite=n<7?7:0;
+   const int opposite=shared?0:7;
    applyPreset(state,selected,bank,opposite);
    applyPreset(state,selected,bank,index);
    assert(selected.load()==index);
    state.check(patch);
    auto saved=savePresetState(state,selected,bank);
    assert(saved.data->name==names[n]&&saved.data->amp);
-   assert(saved.getChildWithProperty("id","tremSync").data->value==(n>=7));
+   assert(saved.getChildWithProperty("id","tremSync").data->value==shared);
    applyPreset(state,selected,bank,opposite);
    state.check(bank[opposite].patch);
    restorePresetState(state,selected,bank,saved);
@@ -348,6 +350,38 @@ static void testPresetState(){
  }
 }
 
+static void testBloom(const bloom::Patch& p){
+ using namespace bloom;
+ assert(p[10]==.24f&&p[11]==.86f&&p[chorusDepth]==5.4f);
+ assert(p[3]==.05f&&p[4]==.48f&&p[5]==.5f&&p[attack2]==1.6f&&p[sustain2]==1);
+ assert(p[mode1]==2&&p[mode2]==2&&p[7]==.73f&&p[speed2]==.31f);
+ const float routes[]={1,2,.32f,0, 1,3,.37f,1, 3,3,.20f,0, 4,5,.94f,2, 7,1,.18f,0};
+ assert(std::equal(std::begin(routes),std::end(routes),p.begin()+matrix));
+ assert(p[matrix+20]==0);
+
+ constexpr int sr=48000;
+ Engine e;
+ e.target=p;
+ e.prepare(sr);
+ e.sustain(true);
+ e.on(60,1);
+ float peak=0;
+ double stereo=0;
+ for(int i=0;i<3*sr;++i){
+   if(i==sr/4)e.off(60);
+   if(i==sr)for(int key:{36,43,50,55,59,64,67,74})e.on(key,1);
+   if(i==sr*5/4)for(int key:{36,43,50,55,59,64,67,74})e.off(key);
+   if(i==sr*5/2)e.sustain(false);
+   const auto frame=e.tick();
+   for(float x:frame){
+     assert(std::isfinite(x));
+     peak=std::max(peak,std::abs(x));
+   }
+   if(i<sr/4)stereo+=std::abs(frame[0]-frame[1]);
+ }
+ assert(stereo>1&&peak>.01f&&peak<1);
+}
+
 int main(){
  testLegacyAudio();
  testPresetState();
@@ -373,7 +407,7 @@ int main(){
  }
  {
   const auto presets=bloom::factoryPresets();
-  assert(presets.size()==10);
+  assert(presets.size()==11);
   const auto& original=presets.front();
   assert(std::string_view(original.name)=="Original");
   auto expected=bloom::initial();
@@ -393,7 +427,11 @@ int main(){
    for(int i:{12,13,14,15,16,17,18,19,24,25,26,27}){
     assert(preset.patch[i]==bloom::params[i].init);
    }
-   if(n>=7){
+   if(n==10){
+    testBloom(preset.patch);
+    continue;
+   }
+   if(n>=7&&n<=9){
     const float tones[][7]={
       {.95f,.82f,.35f,.14f,.12f,.23f,-5.3f},
       {.62f,.66f,.28f,.52f,.45f,.70f,-5.f},
