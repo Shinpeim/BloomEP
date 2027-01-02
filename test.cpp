@@ -5,6 +5,15 @@
 #include <memory>
 #include <string>
 #include <string_view>
+static void testParameterIds(){
+ for(int i=0;i<bloom::count;++i){
+  assert(bloom::params[i].id!=nullptr);
+  const std::string_view id=bloom::params[i].id;
+  assert(!id.empty());
+  for(int j=0;j<i;++j)assert(id!=bloom::params[j].id);
+ }
+}
+
 static void testPedal(int sr){
  bloom::Engine dry,wet;
  for(auto* e:{&dry,&wet}){
@@ -349,6 +358,7 @@ static void testPresetState(){
 }
 
 int main(){
+ testParameterIds();
  testLegacyAudio();
  testPresetState();
  {
