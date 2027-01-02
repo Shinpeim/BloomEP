@@ -1,6 +1,7 @@
 #include "Presets.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "Engine.h"
+#include "FlowView.h"
 class Piano final : public juce::AudioProcessor {
  using State=juce::AudioProcessorValueTreeState;
  static State::ParameterLayout layout(){
@@ -127,10 +128,40 @@ class Panel final : public juce::AudioProcessorEditor, private juce::Timer {
  juce::ComboBox presets;
  juce::TextButton page{"Tone"};
  std::vector<juce::Component*> routing, tone;
- bool editingTone=false;
+ bool editingTone=false, showingFlow=false;
+ FlowView flow;
+ juce::TextButton flowToggle{"Flow"}, zoom{"Zoom 2 s"};
+ juce::Label preview;
+ std::vector<juce::Component*> headings, tableOnly, rows[bloom::slots];
+
+ void refreshFlow(){
+   if(editingTone || !showingFlow)return;
+   bloom::Patch p;
+   for(int i=0;i<bloom::count;++i)p[i]=processorRef.values[i]->load();
+   flow.update(p);
+ }
+ void layoutRoutes(){
+   const bool visible=!editingTone;
+   flowToggle.setVisible(visible);
+   flowToggle.setButtonText(showingFlow?"Table":"Flow");
+   flow.setVisible(visible && showingFlow);
+   zoom.setVisible(visible && showingFlow);
+   preview.setVisible(visible && showingFlow);
+   preview.setText(flow.zoom?"PREVIEW    0 - 2 s    /    MIDI 72    /    Velocity 80%    /    Fixed seed":
+     "PREVIEW    0 - 11 s    /    Key up at 9 s    /    MIDI 72    /    Velocity 80%    /    Fixed seed",
+     juce::dontSendNotification);
+   for(auto* c:tableOnly)c->setVisible(visible && !showingFlow);
+   for(auto* c:headings)c->setTopLeftPosition(c->getX(),showingFlow?552:211);
+   for(int r=0;r<bloom::slots;++r)for(auto* c:rows[r]){
+     c->setVisible(visible && (!showingFlow || flow.selected==r));
+     c->setTopLeftPosition(c->getX(),showingFlow?578:240+34*r);
+   }
+   refreshFlow();
+ }
 
  juce::String displayedTitle;
  void timerCallback()override{
+   refreshFlow();
    const auto title=processorRef.presetTitle();
    if(title==displayedTitle)return;
    displayedTitle=title;
@@ -190,6 +221,7 @@ class Panel final : public juce::AudioProcessorEditor, private juce::Timer {
  void showPage(){
    for(auto* c:routing)c->setVisible(!editingTone);
    for(auto* c:tone)c->setVisible(editingTone);
+   layoutRoutes();
    repaint();
    page.setButtonText(editingTone?"Modulation":"Tone");
  }
@@ -208,7 +240,7 @@ public:
      timerCallback();
    };
    timerCallback();
-   startTimerHz(8);
+   startTimerHz(30);
    addAndMakeVisible(page);
    page.setBounds(765,12,115,28);
    page.onClick=[this]{editingTone=!editingTone;showPage();};
@@ -224,11 +256,30 @@ public:
      label("Hz",x+62,164,30);control(n?bloom::speed2:7,x+92,164,150);
      label("Phase",x+248,164,56);control(n?bloom::mode2:bloom::mode1,x+306,164,120);
    }
-   label("ROUTES",20,211,90,true);
+   addChildComponent(flowToggle);
+   flowToggle.setBounds(16,208,74,26);
+   flowToggle.onClick=[this]{showingFlow=!showingFlow;layoutRoutes();repaint();};
+   addChildComponent(flow);
+   flow.setBounds(0,235,900,316);
+   flow.onSelect=[this]{layoutRoutes();};
+   addChildComponent(preview);
+   preview.setBounds(98,208,674,26);
+   preview.setColour(juce::Label::textColourId,juce::Colour(0xff83e0c6));
+   addChildComponent(zoom);
+   zoom.setBounds(777,208,103,26);
+   zoom.onClick=[this]{
+     flow.zoom=!flow.zoom;
+     zoom.setButtonText(flow.zoom?"Full 11 s":"Zoom 2 s");
+     layoutRoutes();
+     flow.repaint();
+   };
+   auto first=routing.size();
    int left[]={98,292,490,714},width[]={176,180,206,164};
    const char* names[]={"Source","Destination","Amount (-1 ... +1)","Scale by"};
    for(int j=0;j<4;++j)label(names[j],left[j],211,width[j]);
+   headings.assign(routing.begin()+first,routing.end());
    for(int r=0;r<bloom::slots;++r){
+     first=routing.size();
      int y=240+34*r;
      label(juce::String(r+1),18,y,24,true);
      const auto& q=bloom::params[bloom::routeEnabled+r];
@@ -245,7 +296,9 @@ public:
      add(*button,42,y,48,26);
      routeLinks.add(new State::ButtonAttachment(state,q.id,*button));
      for(int j=0;j<4;++j)control(bloom::matrix+4*r+j,left[j],y,width[j]);
+     rows[r].assign(routing.begin()+first,routing.end());
    }
+   first=routing.size();
    label("Try   LFO 2   >   Pan      Amount +0.90      Scale by ENV 1     /     Hold a chord to hear the stereo movement grow.",20,446,860);
    label("BASE VALUES",20,481,180,true);
    label(bloom::params[bloom::tremSync].name,308,481,134);
@@ -257,6 +310,7 @@ public:
      int x=18+290*(j%3),y=515+38*(j/3);
      label(bloom::params[base[j]].name,x,y,134);control(base[j],x+134,y,148);
    }
+   tableOnly.assign(routing.begin()+first,routing.end());
    editingTone=true;
    label("PIANO",24,68,180,true);
    const int sound[]={0,21,22,23,30,31,32};
@@ -284,7 +338,10 @@ public:
    g.setColour(juce::Colour(0xff26353c));
    g.fillRect(0,0,getWidth(),50);
    if(editingTone)g.fillRect(454,68,2,502);
-   else for(int y:{201,475})g.fillRect(0,y,getWidth(),2);
+   else {
+     g.fillRect(0,201,getWidth(),2);
+     if(!showingFlow)g.fillRect(0,475,getWidth(),2);
+   }
    g.setColour(juce::Colours::white);g.setFont(18.f);
    g.drawText("Bloom EP    /    NekotgataSounds",24,0,264,50,juce::Justification::centredLeft);
  }

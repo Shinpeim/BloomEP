@@ -1,6 +1,59 @@
 #include "Engine.h"
+#include "FlowPreview.h"
 #include <cassert>
 using namespace bloom;
+static void testFlowPreview(){
+ FlowPreview view;
+ constexpr auto quarter=FlowPreview::indexAtMs(250), half=FlowPreview::indexAtMs(500);
+ Engine engine;
+ auto& p=engine.target;
+ p[28]=0;
+ p[mode2]=2;
+ p[3]=.5f;p[4]=.5f;p[5]=.5f;p[6]=2;
+ p[attack2]=1;
+ for(int r=0;r<slots;++r){
+   int i=matrix+4*r;
+   p[i]=r+2;p[i+1]=r;p[i+2]=r%2?-.4f:.4f;p[i+3]=r%3;
+ }
+ view.update(p);
+ engine.prepare(48000);
+ for(int n=0;n<48000;++n)engine.tick();
+ engine.on(FlowPreview::key,FlowPreview::velocity);
+ auto& v=engine.voices[0];
+ assert(view.sources[7][0]==v.randomValue);
+ assert(std::abs(view.sources[4][0]-std::sin(engine.lfo2+v.offset[1]))<1e-5);
+ for(int n=0;n<12000;++n)engine.tick();
+ for(int j=0;j<6;++j){
+   const float expected=std::clamp(p[FlowPreview::base[j]]+v.delta[j],
+                                   FlowPreview::low[j],FlowPreview::high[j]);
+   assert(std::abs(view.outputs[j][quarter]-expected)<.002f);
+ }
+ assert(view.sources[1][half]==1 && view.sources[1][FlowPreview::indexAtMs(9000)]==.5f);
+ assert(view.sources[1][FlowPreview::indexAtMs(10000)]==.25f && view.sources[1][FlowPreview::indexAtMs(11000)]==0);
+ assert(view.sources[2][quarter]==.25f);
+ assert(std::abs(view.routes[1][quarter]+.2f*view.sources[3][quarter])<1e-6f);
+ assert(std::abs(view.routes[2][quarter]-.1f*view.sources[4][quarter])<1e-6f);
+
+ p[mode2]=1;
+ for(int r=0;r<slots;++r){
+   int i=matrix+4*r;
+   p[i]=5;p[i+1]=5;p[i+2]=r%2?-1:1;p[i+3]=0;
+ }
+ p[3]=.002f;p[4]=.01f;p[5]=0;
+ view.update(p);
+ assert(view.sources[1][FlowPreview::indexAtMs(2)]==1);
+ assert(view.sources[4][0]==0 && view.outputs[5][half]==0);
+ assert(view.outputs[5][0]==0);
+ p[routeEnabled+1]=0;
+ p[matrix+4*3]=0;
+ view.update(p);
+ assert(view.routes[1][half]==0 && view.routes[3][half]==0);
+ assert(view.outputs[5][half]==1);
+ p[matrix+1]=1;p[tremSync]=1;
+ view.update(p);
+ assert(view.outputs[1][half]==p[9]);
+ assert(std::abs(view.outputs[5][half]-.8f)<1e-5f);
+}
 static void testRouteSwitches(){
  for(int row=0;row<slots;++row){
    Engine e;
@@ -36,6 +89,7 @@ static void testRouteSwitches(){
  }
 }
 int main(){
+ testFlowPreview();
  testRouteSwitches();
  // Stereo tremolo changes modulation phase, never audio polarity.
  for(int degrees:{0,90,180}){
