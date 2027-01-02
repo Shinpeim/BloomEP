@@ -1,4 +1,5 @@
 #include "Engine.h"
+#include "ModPreview.h"
 #include <cassert>
 using namespace bloom;
 static void testRouteSwitches(){
@@ -35,7 +36,65 @@ static void testRouteSwitches(){
    }
  }
 }
+static void testPreview(){
+ auto p=initial();
+ auto near=[](float a,float b){assert(std::abs(a-b)<1e-5f);};
+ p[3]=1;p[4]=1;p[5]=.5f;p[6]=1;
+ p[attack2]=2;p[decay2]=1;p[sustain2]=.25f;p[release2]=2;
+ const preview::Timeline clock(p);
+ near(clock.gate,3.5f);
+ near(clock.duration,5.5f);
+ auto at=[&](float t){return preview::sample(p,t,clock.gate);};
+ near(at(1.5f).shape[0],.75f);
+ near(at(2.5f).shape[1],.625f);
+ near(at(clock.gate+.5f).shape[0],.25f);
+ near(at(clock.gate+1).shape[1],.125f);
+ near(at(clock.duration).shape[1],0);
+ p[mode1]=p[mode2]=1;
+ p[7]=.5f;p[speed2]=1.5f;
+ near(at(.5f).shape[2],1);
+ near(at(.5f).shape[3],-1);
+ // Six simultaneous sources, including two routes cancelling on Pan.
+ const int src[]={1,2,3,4,5,6};
+ const int dest[]={0,1,5,5,3,4};
+ const float expected[]={.5f,.25f,.25f,-.25f,-.4f,.5f};
+ for(int r=0;r<slots;++r){
+   int i=matrix+4*r;
+   p[i]=src[r];p[i+1]=dest[r];p[i+2]=1;
+ }
+ p[matrix+4*2+3]=2;
+ p[matrix+4*3+3]=1;p[matrix+4*3+2]=.5f;
+ p[matrix+4*4+2]=-.5f;
+ const auto all=at(.5f);
+ near(all.sum[5],0);
+ for(int r=0;r<slots;++r){
+   assert(preview::active(p,r));
+   near(all.contribution[r],expected[r]);
+   p[routeEnabled+r]=0;
+   assert(!preview::active(p,r));
+   const auto muted=at(.5f);
+   near(muted.contribution[r],0);
+   for(int d=0;d<6;++d)
+     near(muted.sum[d],all.sum[d]-(d==dest[r]?expected[r]:0));
+   p[routeEnabled+r]=1;
+ }
+ p[matrix]=0;
+ assert(!preview::active(p,0));
+ near(at(.5f).sum[0],0);
+ p[matrix]=7;
+ near(at(.5f).sum[0],.65f);
+ // Moving a route changes its group without changing its individual trace.
+ p[matrix+1]=5;
+ const auto moved=at(.5f);
+ near(moved.sum[0],0);
+ near(moved.sum[5],.65f);
+ near(moved.contribution[0],.65f);
+ p[mode1]=0;p[mode2]=2;
+ near(at(0).shape[2],float(std::sin(tau*.37*.5)));
+ near(at(0).shape[3],float(std::sin(tau*.69)));
+}
 int main(){
+ testPreview();
  testRouteSwitches();
  // Stereo tremolo changes modulation phase, never audio polarity.
  for(int degrees:{0,90,180}){

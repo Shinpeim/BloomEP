@@ -3,6 +3,7 @@ CXXFLAGS ?= -O2 -std=c++17 -Wall -Wextra
 out/%: %.cpp Engine.h Cabinet.h
 	@mkdir -p out
 	$(CXX) $(CXXFLAGS) $< -o $@
+out/motion_test: ModPreview.h
 out/test: Presets.h Baseline.h
 test: out/test out/verify out/motion_test
 	./out/test
