@@ -1,0 +1,73 @@
+name: Publish LP
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - '.github/workflows/publish-lp.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency: publish-lp
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # Always publish current main, including when retrying an older run.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: site
+
+      - name: Update the landing page without deleting other content
+        working-directory: site
+        shell: bash
+        run: |
+          test -f ../docs/index.html
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          # Only copy regular public files. Reserve the listening pages and site settings.
+          rsync -r --exclude='.*' --exclude='/listen' --exclude='/CNAME' ../docs/ ./
+          git add -- .
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish landing page from $(git -C .. rev-parse --short HEAD)"
+            # A simultaneous listening-page update may have advanced gh-pages.
+            for attempt in 1 2 3; do
+              if git push origin HEAD:gh-pages; then exit 0; fi
+              git pull --rebase origin gh-pages
+            done
+            exit 1
+          fi
+
+      - name: Request a Pages build and verify the live landing page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          api="repos/$GITHUB_REPOSITORY/pages"
+          url=$(gh api "$api" --jq '.html_url')
+          # A GITHUB_TOKEN push alone does not trigger a branch-based Pages build.
+          # Request it even on a retry where the commit was already pushed.
+          gh api --method POST "$api/builds"
+          for attempt in {1..60}; do
+            if curl -fsSL --max-time 10 "${url%/}/?run=$GITHUB_RUN_ID-$attempt" -o "$RUNNER_TEMP/live.html" &&
+               cmp -s docs/index.html "$RUNNER_TEMP/live.html"; then
+              echo "Verified $url"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::The live landing page does not match docs/index.html"
+          exit 1
