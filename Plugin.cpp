@@ -1,6 +1,6 @@
 #include "Presets.h"
 #include <juce_audio_utils/juce_audio_utils.h>
-#include "Engine.h"
+#include "Timeline.h"
 class Piano final : public juce::AudioProcessor {
  using State=juce::AudioProcessorValueTreeState;
  static State::ParameterLayout layout(){
@@ -113,6 +113,136 @@ public:
 };
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter(){return new Piano();}
 
+class TimelineView final : public juce::Component {
+ bloom::Timeline model{bloom::initial()};
+ bool ready=false;
+ int focusRoute=-1;
+ static constexpr int samples=1600;
+ std::array<float,samples+8> times{};
+ std::array<bloom::Timeline::Point,samples+8> points{};
+ float limit=1;
+ void highlight(int r){
+   if(focusRoute!=r){focusRoute=r;repaint();}
+ }
+ void mouseMove(const juce::MouseEvent& e)override{
+   highlight(e.y>=106 && e.y<156 && e.x>=18 && e.x<882?(e.x-18)/144:-1);
+ }
+ void mouseExit(const juce::MouseEvent&)override{highlight(-1);}
+public:
+ TimelineView(){setName("Modulation timeline");}
+ void update(const bloom::Patch& patch){
+   if(patch==model.patch && ready)return;
+   model=bloom::Timeline(patch);
+   ready=true;
+   limit=1;
+   // Include all ADSR corners, even when an entire attack fits between pixels.
+   for(int i=0;i<=samples;++i)times[i]=model.duration*i/samples;
+   times[samples+1]=model.keyUp;
+   int next=samples+2;
+   for(int a:{3,int(bloom::attack2)}){
+     times[next++]=patch[a];
+     times[next++]=patch[a]+patch[a+1];
+     times[next++]=model.keyUp+patch[a+3];
+   }
+   std::sort(times.begin(),times.end());
+   for(size_t i=0;i<times.size();++i){
+     points[i]=model.at(times[i]);
+     for(float v:points[i].sums)limit=std::max(limit,std::abs(v));
+   }
+   repaint();
+ }
+ void paint(juce::Graphics& g)override{
+   using namespace bloom;
+   using String=juce::String;
+   using Colour=juce::Colour;
+   const Colour ink(0xffedf5f7),muted(0xffa9bcc5),grid(0xff40535d),card(0xff213138);
+   const Colour colors[]={Colour(0xff60e5bc),Colour(0xffffbc70),Colour(0xff96baff),
+                          Colour(0xffff8fa6),Colour(0xffd6abff),Colour(0xffe0e875)};
+   const auto& p=model.patch;
+   auto text=[&](String str,int x,int y,int w,Colour c,float size=13.f){
+     g.setColour(c);g.setFont(size);
+     g.drawFittedText(str,x,y,w,18,juce::Justification::centredLeft,1);
+   };
+   auto trace=[&](float x,float width,float mid,float scale,Colour c,float weight,auto value){
+     juce::Path path;
+     path.startNewSubPath(x,mid-scale*value(points[0]));
+     for(size_t i=1;i<times.size();++i)
+       path.lineTo(x+width*times[i]/model.duration,mid-scale*value(points[i]));
+     g.setColour(c);g.strokePath(path,juce::PathStrokeType(weight));
+   };
+   const char* phase[]={"Global","Retrigger","Random"};
+   for(int n=0;n<4;++n){
+     const int x=18+217*n;
+     const bool lfo=n<2;
+     g.setColour(card);g.fillRoundedRectangle(float(x),9,211,90,6);
+     const auto colour=lfo?colors[0]:colors[2];
+     text(String(lfo?"LFO ":"ENV ")+String(1+n%2),x+9,14,46,colour,14);
+     juce::Path shape;
+     g.setColour(grid);g.drawHorizontalLine(lfo?65:91,float(x+9),float(x+202));
+     if(lfo){
+       const float hz=p[n?speed2:7];
+       // Bound the cycle count so even slow and fast oscillators are legible.
+       const float span=std::clamp(model.duration,1/hz,6/hz);
+       text(String(hz,3)+" Hz   "+phase[int(p[mode1+n])]+"   "+String(span,2)+" s",x+55,14,149,ink,12);
+       shape.startNewSubPath(x+9.f,65-25*model.wave(n,0));
+       for(int k=1;k<=386;++k)
+         shape.lineTo(x+9.f+k*.5f,65-25*model.wave(n,span*k/386));
+     }else{
+       const int a=n==2?3:attack2;
+       text("A "+String(p[a],3)+"  D "+String(p[a+1],2)+"  S "+String(p[a+2],2)+"  R "+String(p[a+3],2),
+            x+54,14,152,ink,12);
+       auto pos=[&](float t){return x+9+193*t/model.duration;};
+       g.setColour(muted);g.drawVerticalLine(int(pos(model.keyUp)),38,92);
+       shape.startNewSubPath(pos(0),91);
+       for(float t:{p[a],p[a]+p[a+1],model.keyUp,model.keyUp+p[a+3],model.duration})
+         shape.lineTo(pos(t),91-52*model.envelope(a,t));
+     }
+     g.setColour(colour);g.strokePath(shape,juce::PathStrokeType(1.5f));
+   }
+   const char* src[]={"Off","ENV 1","ENV 2","LFO 1","LFO 2","Velocity","Key","Random"};
+   const char* dst[]={"Trem Depth","Trem Rate","Chorus Mix","Chorus Rate","Chorus Depth","Pan"};
+   for(int r=0;r<slots;++r){
+     int x=18+144*r,i=matrix+4*r;
+     auto c=model.active(r)?colors[r]:muted;
+     g.setColour(focusRoute==r?grid:card);g.fillRoundedRectangle(float(x),106,140,50,5);
+     text("R"+String(r+1)+"   "+src[int(p[i])]+"   "+(model.active(r)?
+          String(p[i+2]>=0?"+":"")+String(p[i+2],3):String("OFF")),x+7,111,127,c);
+     text(String(dst[model.destinationFor(r)])+(p[i+3]?"  x ENV "+String(int(p[i+3])):String()),
+          x+7,132,127,muted,12);
+   }
+   text("Hover R1 - R6 to isolate a line",18,160,211,muted);
+   text("Thin   Route      Bold   Sum before limits      Range   +/- "+String(limit,2),238,160,439,ink);
+   text("Key up   "+String(model.keyUp,3)+" s",734,160,148,muted);
+   constexpr int left=142,width=730;
+   for(int d=0;d<6;++d){
+     const int y=183+d*56;
+     g.setColour(card);g.fillRoundedRectangle(18,float(y),864,53,5);
+     text(dst[d],28,y+6,111,ink,14);
+     g.setColour(grid);g.drawHorizontalLine(y+26,left,left+width);
+     for(int t=0;t<model.duration;++t)
+       g.drawVerticalLine(left+int(width*t/model.duration),float(y+2),float(y+51));
+     g.setColour(muted);g.drawVerticalLine(left+int(width*model.keyUp/model.duration),float(y+2),float(y+51));
+     bool used=false;
+     for(int r=0;r<slots;++r){
+       if(!model.active(r)||model.destinationFor(r)!=d)continue;
+       used=true;
+       text(String(r+1),28+17*r,y+27,16,colors[r]);
+     }
+     if(!used)continue;
+     trace(left,width,y+26,22/limit,ink.withAlpha(.82f),3.6f,[d](const auto& pt){return pt.sums[d];});
+     for(int r=0;r<slots;++r){
+       if(!model.active(r)||model.destinationFor(r)!=d||(focusRoute>=0&&focusRoute!=r))continue;
+       trace(left,width,y+26,22/limit,colors[r],focusRoute==r?2.f:1.25f,[r](const auto& pt){return pt.routes[r];});
+     }
+   }
+   text("Time (s)",28,518,100,muted);
+   for(int t=0;t<model.duration-.75f;++t)
+     text(String(t),left+int(width*t/model.duration)-3,518,32,muted);
+   text(String(model.duration,3),left+width-35,518,60,muted);
+   text("Example note   MIDI 72     Velocity 0.80     Random -0.60     Global starts 1 s before note     Fixed random phases",18,540,864,muted);
+ }
+};
+
 class Panel final : public juce::AudioProcessorEditor, private juce::Timer {
  using State=juce::AudioProcessorValueTreeState;
  Piano& processorRef;
@@ -126,11 +256,19 @@ class Panel final : public juce::AudioProcessorEditor, private juce::Timer {
  juce::OwnedArray<State::ButtonAttachment> routeLinks;
  juce::ComboBox presets;
  juce::TextButton page{"Tone"};
+ juce::TextButton timelineButton{"Timeline"};
+ TimelineView timeline;
+ bool viewingTimeline=false;
  std::vector<juce::Component*> routing, tone;
  bool editingTone=false;
 
  juce::String displayedTitle;
  void timerCallback()override{
+   if(viewingTimeline){
+     bloom::Patch patch{};
+     for(int i=0;i<bloom::count;++i)patch[i]=processorRef.values[i]->load();
+     timeline.update(patch);
+   }
    const auto title=processorRef.presetTitle();
    if(title==displayedTitle)return;
    displayedTitle=title;
@@ -188,9 +326,13 @@ class Panel final : public juce::AudioProcessorEditor, private juce::Timer {
    }
  }
  void showPage(){
-   for(auto* c:routing)c->setVisible(!editingTone);
+   for(auto* c:routing)c->setVisible(!editingTone&&!viewingTimeline);
    for(auto* c:tone)c->setVisible(editingTone);
    repaint();
+   timeline.setVisible(viewingTimeline);
+   timelineButton.setButtonText(viewingTimeline?"Modulation":"Timeline");
+   startTimerHz(viewingTimeline?30:8);
+   timerCallback();
    page.setButtonText(editingTone?"Modulation":"Tone");
  }
 public:
@@ -207,12 +349,15 @@ public:
      bloom::applyPreset(state,processorRef.selectedPreset,processorRef.bank,index);
      timerCallback();
    };
-   timerCallback();
-   startTimerHz(8);
+   addChildComponent(timeline);
+   timeline.setBounds(0,50,900,564);
+   addAndMakeVisible(timelineButton);
+   timelineButton.setBounds(685,12,100,28);
+   timelineButton.onClick=[this]{editingTone=false;viewingTimeline=!viewingTimeline;showPage();};
    addAndMakeVisible(page);
-   page.setBounds(765,12,115,28);
-   page.onClick=[this]{editingTone=!editingTone;showPage();};
-   label("Output dB",455,14,85);control(20,540,13,200);
+   page.setBounds(792,12,88,28);
+   page.onClick=[this]{viewingTimeline=false;editingTone=!editingTone;showPage();};
+   label("Output dB",455,14,85);control(20,540,13,135);
    const char* stages[]={"Attack","Decay","Sustain","Release"};
    for(int j=0;j<4;++j)label(stages[j],102+j*196,55,190);
    for(int n=0;n<2;++n){
@@ -284,7 +429,7 @@ public:
    g.setColour(juce::Colour(0xff26353c));
    g.fillRect(0,0,getWidth(),50);
    if(editingTone)g.fillRect(454,68,2,502);
-   else for(int y:{201,475})g.fillRect(0,y,getWidth(),2);
+   else if(!viewingTimeline)for(int y:{201,475})g.fillRect(0,y,getWidth(),2);
    g.setColour(juce::Colours::white);g.setFont(18.f);
    g.drawText("Bloom EP    /    NekotgataSounds",24,0,264,50,juce::Justification::centredLeft);
  }

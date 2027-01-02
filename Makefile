@@ -4,6 +4,7 @@ out/%: %.cpp Engine.h Cabinet.h
 	@mkdir -p out
 	$(CXX) $(CXXFLAGS) $< -o $@
 out/test: Presets.h Baseline.h
+out/motion_test: Timeline.h
 test: out/test out/verify out/motion_test
 	./out/test
 	./out/verify

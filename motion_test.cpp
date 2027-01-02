@@ -1,4 +1,4 @@
-#include "Engine.h"
+#include "Timeline.h"
 #include <cassert>
 using namespace bloom;
 static void testRouteSwitches(){
@@ -35,7 +35,51 @@ static void testRouteSwitches(){
    }
  }
 }
+static void testTimeline(){
+ auto p=initial();
+ p[3]=1;p[4]=1;p[5]=.5f;p[6]=1;
+ p[attack2]=.5f;p[decay2]=.5f;p[sustain2]=.25f;p[release2]=.5f;
+ p[mode1]=p[mode2]=1;p[7]=.5f;p[speed2]=1.5f;
+ auto near=[](float x,float y){assert(std::abs(x-y)<1e-5f);};
+ const Timeline t(p);
+ const auto early=t.at(.5f);
+ near(early.shapes[0],1);near(early.shapes[1],-1);
+ near(early.shapes[2],.5f);near(early.shapes[3],1);
+ near(t.at(1.5f).shapes[2],.75f);
+ near(t.at(.75f).shapes[3],.625f);
+ near(t.at(t.keyUp+.25f).shapes[2],.375f);
+ near(t.at(t.keyUp+.25f).shapes[3],.125f);
+ near(t.at(t.duration).shapes[2],0);
+ p[mode1]=0;near(Timeline(p).wave(0,.5f),-1);
+ p[mode1]=2;near(Timeline(p).wave(0,0),std::sin(tau*.17));
+ p[mode1]=1;
+ for(int r=0;r<slots;++r){
+   int i=matrix+4*r;
+   p[i]=r+1;p[i+1]=r;p[i+2]=.5f;p[i+3]=r%3;
+ }
+ const float expected[]={.25f,.25f,.5f,-.5f,.2f,1.f/6};
+ for(int r=0;r<slots;++r){
+   auto point=Timeline(p).at(.5f);
+   near(point.routes[r],expected[r]);near(point.sums[r],expected[r]);
+   p[routeEnabled+r]=0;
+   near(Timeline(p).at(.5f).sums[r],0);
+   p[routeEnabled+r]=1;
+ }
+ p[matrix+1]=1;p[matrix+2]=-.5f;
+ near(Timeline(p).at(.5f).sums[1],0);
+ p[matrix]=7;near(Timeline(p).at(.5f).sums[1],.55f);
+ p[matrix]=0;near(Timeline(p).at(.5f).sums[1],.25f);
+ p[attack2]=4;p[decay2]=4;p[release2]=2;
+ const Timeline slow(p);
+ near(slow.keyUp,8.5f);near(slow.duration,10.5f);
+ for(int r=0;r<slots;++r){
+   int i=matrix+4*r;
+   p[i]=5;p[i+1]=5;p[i+2]=1;p[i+3]=0;
+ }
+ near(Timeline(p).at(0).sums[5],4.8f);
+}
 int main(){
+ testTimeline();
  testRouteSwitches();
  // Stereo tremolo changes modulation phase, never audio polarity.
  for(int degrees:{0,90,180}){
