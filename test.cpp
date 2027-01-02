@@ -285,7 +285,7 @@ static void testLegacyAudio(){
 
 static void testPresetState(){
  using namespace bloom;
- static_assert(tremPhase==66&&tremSync==67&&count==68);
+ static_assert(tremPhase==66&&tremSync==67&&routeEnabled==68&&count==74);
  assert(std::string_view(params[tremSync].id)=="tremSync"&&params[tremSync].init==0);
  const auto bank=factoryPresets();
  const char* names[]={"Original","Surge Rich","Velvet","Crystal","Pillow","Ice Bell",
@@ -298,6 +298,7 @@ static void testPresetState(){
    const auto& patch=bank[index].patch;
    const bool shared=n>=7&&n<=9;
    assert(patch[tremSync]==shared);
+   for(int r=0;r<slots;++r)assert(patch[routeEnabled+r]==1);
    TestState state;
    std::atomic<int> selected{-1};
    const int opposite=shared?0:7;
@@ -320,10 +321,22 @@ static void testPresetState(){
    edited[tremPhase]=123;
    state.host[tremSync].value=edited[tremSync];
    state.host[tremPhase].value=123;
+   for(int r=0;r<slots;++r)
+     state.host[routeEnabled+r].value=edited[routeEnabled+r]=(r+n)%2;
    saved=savePresetState(state,selected,bank);
    applyPreset(state,selected,bank,index);
    restorePresetState(state,selected,bank,saved);
    assert(selected.load()==index);
+   state.check(edited);
+
+   // Load a pre-switch snapshot over six muted routes.
+   saved=savePresetState(state,selected,bank);
+   for(int r=0;r<slots;++r){
+     saved.erase(params[routeEnabled+r].id);
+     state.host[routeEnabled+r].value=0;
+     edited[routeEnabled+r]=1;
+   }
+   restorePresetState(state,selected,bank,saved);
    state.check(edited);
 
    if(n<7){

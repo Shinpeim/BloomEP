@@ -14,6 +14,11 @@ class Piano final : public juce::AudioProcessor {
    const auto defaults=bloom::pluginDefaults();
    for(int i=0;i<bloom::count;++i){
      const auto& q=bloom::params[i];
+     if(i>=bloom::routeEnabled && i<bloom::routeEnabled+bloom::slots){
+       l.add(std::make_unique<juce::AudioParameterBool>(
+         juce::ParameterID{q.id,4},q.name,defaults[i]>=.5f));
+       continue;
+     }
      if(q.type!=bloom::continuous){
        l.add(std::make_unique<juce::AudioParameterChoice>(
          juce::ParameterID{q.id,i==bloom::tremSync?3:1},q.name,choices[q.type],int(defaults[i])));
@@ -117,6 +122,8 @@ class Panel final : public juce::AudioProcessorEditor, private juce::Timer {
  juce::OwnedArray<juce::ComboBox> menus;
  juce::OwnedArray<State::SliderAttachment> sliderLinks;
  juce::OwnedArray<State::ComboBoxAttachment> menuLinks;
+ juce::OwnedArray<juce::TextButton> routeButtons;
+ juce::OwnedArray<State::ButtonAttachment> routeLinks;
  juce::ComboBox presets;
  juce::TextButton page{"Tone"};
  std::vector<juce::Component*> routing, tone;
@@ -223,7 +230,20 @@ public:
    for(int j=0;j<4;++j)label(names[j],left[j],211,width[j]);
    for(int r=0;r<bloom::slots;++r){
      int y=240+34*r;
-     label(juce::String(r+1),36,y,40,true);
+     label(juce::String(r+1),18,y,24,true);
+     const auto& q=bloom::params[bloom::routeEnabled+r];
+     auto* button=routeButtons.add(new juce::TextButton("OFF"));
+     button->setName(q.name);
+     button->setClickingTogglesState(true);
+     button->setColour(juce::TextButton::buttonOnColourId,juce::Colour(0xff83e0c6));
+     button->setColour(juce::TextButton::textColourOnId,juce::Colour(0xff172126));
+     button->setColour(juce::TextButton::buttonColourId,juce::Colour(0xff36464e));
+     button->setColour(juce::TextButton::textColourOffId,juce::Colour(0xffd6dfe5));
+     button->onStateChange=[button]{
+       button->setButtonText(button->getToggleState()?"ON":"OFF");
+     };
+     add(*button,42,y,48,26);
+     routeLinks.add(new State::ButtonAttachment(state,q.id,*button));
      for(int j=0;j<4;++j)control(bloom::matrix+4*r+j,left[j],y,width[j]);
    }
    label("Try   LFO 2   >   Pan      Amount +0.90      Scale by ENV 1     /     Hold a chord to hear the stereo movement grow.",20,446,860);
