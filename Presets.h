@@ -56,6 +56,26 @@ inline auto factoryPresets(){
  rich[matrix+5]=1; // Trem Rate
  rich[matrix+6]=-.64f;
 
+ auto pulse=pluginDefaults();
+ pulse[0]=.79f; pulse[21]=.88f; pulse[22]=.34f;
+ pulse[30]=.44f; pulse[31]=.39f; pulse[20]=-6.5f;
+ pulse[8]=.97f; pulse[9]=8; pulse[tremPhase]=144;
+ pulse[3]=.52f; pulse[5]=1; pulse[6]=.45f;
+ pulse[7]=.91f; pulse[mode1]=2;
+ pulse[attack2]=1.15f; pulse[sustain2]=1; pulse[release2]=.5f;
+ pulse[speed2]=.31f; pulse[mode2]=2;
+ pulse[11]=.63f; pulse[chorusDepth]=3.8f;
+
+ // Velocity adds up to 4 Hz, with a +/-1.4 Hz offset per strike.
+ pulse[matrix]=5; pulse[matrix+1]=1; pulse[matrix+2]=.5f;
+ pulse[matrix+4]=7; pulse[matrix+5]=1; pulse[matrix+6]=.175f;
+ // ENV 1 slows each pulse by 3.6 Hz and brings in LFO 1 (+/-1.8 Hz).
+ pulse[matrix+8]=1; pulse[matrix+9]=1; pulse[matrix+10]=-.45f;
+ pulse[matrix+12]=3; pulse[matrix+13]=1; pulse[matrix+14]=.225f; pulse[matrix+15]=1;
+ // ENV 2 opens the chorus and scales the slower LFO 2 pan.
+ pulse[matrix+16]=2; pulse[matrix+17]=2; pulse[matrix+18]=.42f;
+ pulse[matrix+20]=4; pulse[matrix+21]=5; pulse[matrix+22]=.56f; pulse[matrix+23]=2;
+
  auto bank=std::array{
    Preset{"Original",pluginDefaults()},
    Preset{"Surge Rich",rich},
@@ -69,6 +89,7 @@ inline auto factoryPresets(){
    tremolo("Trem Bell", .95f, .82f, .35f, .14f, .12f, .23f, -5.3f),
    tremolo("Trem Classic", .62f, .66f, .28f, .52f, .45f, .70f, -5.f),
    tremolo("Trem Warm", .25f, .32f, .18f, .92f, .88f, 1, -4.7f),
+   Preset{"Bloom",pulse},
  };
  auto& velvet=bank[2].patch;
  velvet[3]=.65f; velvet[5]=1; velvet[6]=.6f;
