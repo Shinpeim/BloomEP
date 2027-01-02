@@ -1,5 +1,6 @@
 #pragma once
 #include "Engine.h"
+#include <iterator>
 #include <string_view>
 
 namespace bloom {
@@ -69,6 +70,7 @@ inline auto factoryPresets(){
    tremolo("Trem Bell", .95f, .82f, .35f, .14f, .12f, .23f, -5.3f),
    tremolo("Trem Classic", .62f, .66f, .28f, .52f, .45f, .70f, -5.f),
    tremolo("Trem Warm", .25f, .32f, .18f, .92f, .88f, 1, -4.7f),
+   Preset{"Bloom",pluginDefaults()},
  };
  auto& velvet=bank[2].patch;
  velvet[3]=.65f; velvet[5]=1; velvet[6]=.6f;
@@ -115,6 +117,25 @@ inline auto factoryPresets(){
  reverse[matrix+4]=7; reverse[matrix+5]=3; reverse[matrix+6]=.15f;
  reverse[matrix+8]=4; reverse[matrix+9]=4;
  reverse[matrix+10]=.014f; reverse[matrix+11]=1;
+
+ auto& flower=bank[10].patch;
+ flower[0]=.9f; flower[21]=.82f; flower[22]=.36f;
+ flower[30]=.32f; flower[31]=.28f; flower[32]=.58f;
+ flower[20]=-6.f;
+ flower[3]=.16f; flower[5]=1; flower[6]=.32f;
+ flower[11]=.72f; flower[chorusDepth]=.35f;
+ flower[attack2]=.42f; flower[sustain2]=1; flower[release2]=.38f;
+ flower[9]=3.25f; flower[tremPhase]=180;
+ flower[7]=.37f; flower[mode1]=2;
+ // Keep the strike dry, then open the chorus before the stereo pulse peaks.
+ const float routes[]={
+   1,4,.80f,0, // ENV 1 -> chorus depth (+5.6 ms)
+   1,2,.62f,0, // ENV 1 -> chorus mix
+   2,0,.94f,0, // ENV 2 -> tremolo depth
+   3,5,.72f,1, // Random-phase LFO 1 -> pan, faded in by ENV 1
+   6,5,.60f,0  // Key tracking -> pan
+ };
+ std::copy(std::begin(routes),std::end(routes),flower.begin()+matrix);
  return bank;
 }
 
