@@ -23,13 +23,12 @@ int main(){
    return true;
  };
 
- // 0-4 s: separate attacks, including a hard repeat.
- const int notes[]={60,60,67,72};
- const float velocities[]={.84f,1,.69f,.88f};
+ // 0-4 s: same pitch and duration, increasing velocity.
+ const float velocities[]={.30f,.55f,.78f,1};
  for(int i=0;i<4;++i){
-   e.on(notes[i],velocities[i]);
+   e.on(60,velocities[i]);
    if(!playUntil(i*rate+beat*3/4))return 1;
-   e.off(notes[i]);
+   e.off(60);
    if(!playUntil((i+1)*rate))return 1;
  }
  // 4-10 s: let one note develop without pedal.
@@ -40,8 +39,9 @@ int main(){
 
  // 10-16 s: staggered chord, held by hand.
  const int chord[]={45,52,59,64,67,74};
- for(int key:chord){
-   e.on(key,.76f);
+ const float accents[]={.95f,.45f,.82f,.52f,1,.63f};
+ for(size_t i=0;i<std::size(chord);++i){
+   e.on(chord[i],accents[i]);
    if(!playUntil(position+beat))return 1;
  }
  if(!playUntil(31*beat))return 1;

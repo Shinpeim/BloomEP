@@ -122,17 +122,18 @@ inline auto factoryPresets(){
  flower[0]=.82f; flower[21]=.78f; flower[22]=.36f;
  flower[30]=.48f; flower[31]=.38f; flower[20]=-6.f;
  flower[8]=.23f; flower[9]=4.6f; flower[tremPhase]=120;
- flower[10]=.24f; flower[11]=.86f; flower[chorusDepth]=5.4f;
+ flower[10]=.20f; flower[11]=.86f; flower[chorusDepth]=1.3f;
  flower[3]=.05f; flower[4]=.48f; flower[5]=.5f; flower[6]=.35f;
  flower[attack2]=1.6f; flower[sustain2]=1; flower[release2]=.45f;
  flower[7]=.73f; flower[mode1]=2;
  flower[speed2]=.31f; flower[mode2]=2;
  const float routes[]={
-   1,2,.32f,0,  // ENV 1 brings chorus mix from 24% to 56%, settling at 40%.
+   5,2,.40f,1,  // Velocity through ENV 1: even the hardest strike starts 80% dry.
    1,3,.37f,1,  // A short burst of chorus speed follows the strike.
    3,3,.20f,0,  // LFO 1 varies chorus speed by +/- 0.6 Hz per note.
    4,5,.94f,2,  // ENV 2 opens up LFO 2 panning.
-   7,1,.18f,0   // Each note pulses at a slightly different rate.
+   7,1,.18f,0,  // Each note pulses at a slightly different rate.
+   5,4,.75f,0   // Velocity sets chorus depth from 1.3 to 6.55 ms per note.
  };
  std::copy(std::begin(routes),std::end(routes),flower.begin()+matrix);
  return bank;

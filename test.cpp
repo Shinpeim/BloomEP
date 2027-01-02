@@ -352,16 +352,31 @@ static void testPresetState(){
 
 static void testBloom(const bloom::Patch& p){
  using namespace bloom;
- assert(p[10]==.24f&&p[11]==.86f&&p[chorusDepth]==5.4f);
+ assert(p[10]==.20f&&p[11]==.86f&&p[chorusDepth]==1.3f);
  assert(p[3]==.05f&&p[4]==.48f&&p[5]==.5f&&p[attack2]==1.6f&&p[sustain2]==1);
  assert(p[mode1]==2&&p[mode2]==2&&p[7]==.73f&&p[speed2]==.31f);
- const float routes[]={1,2,.32f,0, 1,3,.37f,1, 3,3,.20f,0, 4,5,.94f,2, 7,1,.18f,0};
+ const float routes[]={5,2,.40f,1, 1,3,.37f,1, 3,3,.20f,0, 4,5,.94f,2, 7,1,.18f,0, 5,4,.75f,0};
+ static_assert(std::size(routes)==matrixEnd-matrix);
  assert(std::equal(std::begin(routes),std::end(routes),p.begin()+matrix));
- assert(p[matrix+20]==0);
 
  constexpr int sr=48000;
  Engine e;
  e.target=p;
+ e.prepare(sr);
+ // Simultaneous strikes must retain independent chorus settings.
+ e.on(60,.25f);
+ e.on(67,1);
+ const auto& soft=e.voices[0];
+ const auto& hard=e.voices[1];
+ for(int i=0;i<sr/16;++i)e.tick();
+ assert(std::abs(p[10]+soft.delta[2]-.30f)<.01f);
+ assert(std::abs(p[10]+hard.delta[2]-.60f)<.01f);
+ assert(std::abs(p[chorusDepth]+soft.delta[4]-2.6125f)<.01f);
+ assert(std::abs(p[chorusDepth]+hard.delta[4]-6.55f)<.01f);
+ for(int i=0;i<sr/2;++i)e.tick();
+ assert(std::abs(p[10]+soft.delta[2]-.25f)<.01f);
+ assert(std::abs(p[10]+hard.delta[2]-.40f)<.01f);
+
  e.prepare(sr);
  e.sustain(true);
  e.on(60,1);
