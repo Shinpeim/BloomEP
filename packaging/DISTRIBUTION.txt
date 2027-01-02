@@ -28,3 +28,15 @@ Line Tools and CMake 3.22+ installed, run from this directory:
 The plug-ins are under build/BloomEP_artefacts/Release/{AU,VST3}.
 For local installation follow packaging/README.txt in BloomEP-source.
 See .github/workflows/test.yml for the original build and signing steps.
+
+Windows x64 (Experimental, VST3 only)
+With Visual Studio 2022 (Desktop development with C++), CMake 3.22+
+and PowerShell, run from the directory containing both archives:
+
+  tar -xzf BloomEP-source.tar.gz
+  tar -xzf JUCE-source.tar.gz
+  cd BloomEP-source
+  cmake -S . -B build -G "Visual Studio 17 2022" -A x64 "-DFETCHCONTENT_SOURCE_DIR_JUCE=$PWD/../JUCE" -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+  cmake --build build --config Release --target BloomEP_VST3 --parallel 4
+
+See packaging/README-windows.txt for installation.

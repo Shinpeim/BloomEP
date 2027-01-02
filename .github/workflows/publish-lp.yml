@@ -7,6 +7,7 @@ on:
       - 'docs/**'
       - '.github/workflows/publish-lp.yml'
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: write
@@ -16,7 +17,7 @@ concurrency: publish-lp
 
 jobs:
   publish:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'push' && github.ref_type == 'tag')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -30,6 +31,18 @@ jobs:
         with:
           ref: gh-pages
           path: site
+
+      - name: Hide Windows links until the first Windows release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          assets=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.assets[].name')
+          for file in BloomEP-Windows-x64-Experimental.zip{,.sha256}; do
+            if ! grep -Fxq "$file" <<< "$assets"; then
+              sed -i '/<!-- Windows start -->/,/<!-- Windows end -->/d' docs/index.html
+              break
+            fi
+          done
 
       - name: Update the landing page without deleting other content
         working-directory: site

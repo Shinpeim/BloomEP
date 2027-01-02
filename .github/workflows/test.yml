@@ -78,32 +78,80 @@ jobs:
           path: BloomEP-macOS.zip*
           if-no-files-found: error
 
+  windows:
+    name: Windows x64 VST3 (Experimental)
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build VST3 with static MSVC runtime
+        run: |
+          cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build build --config Release --target BloomEP_VST3 --parallel 4
+      - name: Package and verify ZIP
+        shell: bash
+        run: bash scripts/package-windows.sh
+      - name: Validate packaged VST3 with pluginval
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          Expand-Archive BloomEP-Windows-x64-Experimental.zip -DestinationPath $env:RUNNER_TEMP/package
+          Set-Location $env:RUNNER_TEMP
+          Invoke-WebRequest https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Windows.zip -OutFile pluginval.zip
+          if ((Get-FileHash pluginval.zip).Hash -ne 'c08e61ce3b96db41636f8ec7e76f4c7e2c13ebdac7fa1b5a1f52b4f32ec715ab') {
+            throw 'Unexpected pluginval checksum'
+          }
+          Expand-Archive pluginval.zip -DestinationPath pluginval
+          & ./pluginval/pluginval.exe --strictness-level 5 --validate "$PWD/package/BloomEP/Bloom EP.vst3" | Out-Host
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
+        with:
+          name: windows-zip
+          path: BloomEP-Windows-x64-Experimental.zip*
+          if-no-files-found: error
+
   publish:
-    needs: [test, plugins]
+    needs: [test, plugins, windows]
     if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    concurrency: publish-macos
+    concurrency: publish-release
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: macos-zip
-      - name: Publish tagged macOS release
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-zip
+      - name: Publish tagged release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           sha256sum -c BloomEP-macOS.zip.sha256
+          sha256sum -c BloomEP-Windows-x64-Experimental.zip.sha256
           base=$(gh api "repos/$GH_REPO/compare/$GITHUB_SHA...main" --jq .merge_base_commit.sha)
           if [[ "$base" != "$GITHUB_SHA" ]]; then
             echo "::error::Tagged commit is outside main"
             exit 1
           fi
           gh release create "$GITHUB_REF_NAME" BloomEP-macOS.zip BloomEP-macOS.zip.sha256 \
-            --verify-tag --latest --title "Bloom EP · macOS · $GITHUB_REF_NAME" \
+            BloomEP-Windows-x64-Experimental.zip BloomEP-Windows-x64-Experimental.zip.sha256 \
+            --verify-tag --latest --title "Bloom EP · $GITHUB_REF_NAME" \
             --generate-notes \
-            --notes "macOS 12以降（Apple Silicon / Intel）。BloomEP-macOS.zipを展開し、README.txtに従ってAU・VST3を手動でコピーしてください。Apple未公証です。AU・VST3はGNU AGPL v3で配布します。対応ソース、ビルド手順（DISTRIBUTION.txt）、ライセンス全文をZIPに同梱しています。"
+            --notes "macOS 12以降（Apple Silicon / Intel）。BloomEP-macOS.zipを展開し、README.txtに従ってAU・VST3を手動でコピーしてください。Apple未公証です。Windows x64版（Experimental）はVST3のみで、WindowsのDAWでの実機動作は未確認です。AU・VST3はGNU AGPL v3で配布します。対応ソース、ビルド手順（DISTRIBUTION.txt）、ライセンス全文をZIPに同梱しています。"
+
+  update-lp:
+    needs: publish
+    permissions:
+      contents: write
+      pages: write
+    uses: ./.github/workflows/publish-lp.yml
 
 concurrency:
   group: ci-${{ github.ref }}

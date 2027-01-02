@@ -10,7 +10,9 @@ Bloom EPは、AUとVST3に対応したエレクトリックピアノ音源です
 
 対応環境はmacOS 12以降（Apple Silicon / Intel）です。
 
-[最新版のZIP](https://github.com/Shinpeim/BloomEP/releases/latest/download/BloomEP-macOS.zip) · [対応ソースとライセンス](https://github.com/Shinpeim/BloomEP/releases/latest) · [インストール手順（同梱のREADME.txt）](packaging/README.txt)
+[macOS版の最新ZIP](https://github.com/Shinpeim/BloomEP/releases/latest/download/BloomEP-macOS.zip) · [対応ソースとライセンス](https://github.com/Shinpeim/BloomEP/releases/latest) · [インストール手順（同梱のREADME.txt）](packaging/README.txt)
+
+Windows x64版（Experimental）はVST3のみで、WindowsのDAWでの実機動作は未確認です。[リリース一覧](https://github.com/Shinpeim/BloomEP/releases) · [Windows版のインストール手順](packaging/README-windows.txt)
 
 ### 開発
 
@@ -42,7 +44,9 @@ Bloom EP is an electric piano plug-in available in AU and VST3 formats.
 
 Bloom EP runs on macOS 12 or later (Apple Silicon / Intel).
 
-[Latest ZIP](https://github.com/Shinpeim/BloomEP/releases/latest/download/BloomEP-macOS.zip) · [Corresponding source and licenses](https://github.com/Shinpeim/BloomEP/releases/latest) · [Installation instructions (included README.txt)](packaging/README.txt)
+[Latest macOS ZIP](https://github.com/Shinpeim/BloomEP/releases/latest/download/BloomEP-macOS.zip) · [Corresponding source and licenses](https://github.com/Shinpeim/BloomEP/releases/latest) · [Installation instructions (included README.txt)](packaging/README.txt)
+
+The experimental Windows x64 VST3 has not been tested in a Windows DAW. [Releases](https://github.com/Shinpeim/BloomEP/releases) · [Windows installation](packaging/README-windows.txt)
 
 ### Development
 
